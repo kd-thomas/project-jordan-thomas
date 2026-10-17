@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10233f">
+  <title>JORDAN | Crew Arrival</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="crew.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark">J</span>
+      <div>
+        <strong>JORDAN</strong>
+        <span>WORKSITE LINK</span>
+      </div>
+    </div>
+    <span class="version">CREW ARRIVAL</span>
+  </header>
+
+  <main class="crew-main">
+    <div class="crew-heading">
+      <span class="eyebrow">YOUR WORKSITE DETAILS</span>
+      <h1 id="crew-name">Loading worksite...</h1>
+      <p>Arrival information provided by your crew lead.</p>
+    </div>
+
+    <section id="crew-content" class="panel" hidden>
+      <div class="crew-block">
+        <span class="crew-label">REPORT DATE & TIME</span>
+        <strong id="crew-date"></strong>
+      </div>
+
+      <div class="crew-block">
+        <span class="crew-label">DESIGNATED ARRIVAL POINT</span>
+        <strong id="crew-location"></strong>
+      </div>
+
+      <div class="crew-block">
+        <span class="crew-label">ACCESS INSTRUCTIONS</span>
+        <p id="crew-instructions"></p>
+      </div>
+
+      <div class="crew-block">
+        <span class="crew-label">SITE CONTACT</span>
+        <p id="crew-contact"></p>
+      </div>
+
+      <div class="navigation-options">
+        <a id="crew-directions" class="directions-button"
+          target="_blank" rel="noopener noreferrer" hidden>
+          Google Maps &#8599;
+        </a>
+        <a id="crew-apple" class="directions-button"
+          target="_blank" rel="noopener noreferrer" hidden>
+          Apple Maps &#8599;
+        </a>
+        <a id="crew-waze" class="directions-button"
+          target="_blank" rel="noopener noreferrer" hidden>
+          Waze &#8599;
+        </a>
+      </div>
+    </section>
+
+    <section class="notice">
+      <strong>Important</strong>
+      <p>
+        Follow the approved site access instructions
+        provided by your employer. Navigation apps may
+        not reflect temporary road closures or work-zone
+        restrictions. Confirm changes with your crew lead.
+      </p>
+    </section>
+  </main>
+</body>
+</html>
