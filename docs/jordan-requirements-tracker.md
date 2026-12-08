@@ -1,36 +1,36 @@
 # JORDAN requirements tracker
 
-Status of every item in Kay's "JORDAN — Master Product Requirements" list, as of the Phase 1 patch (December 2026).
+Status of every item in Kay's "JORDAN — Master Product Requirements" list, as of the Phase 2 patch (December 8, 2026).
 
-- **Built**: works in this patch and has been tested here. Notes say where it stops.
+- **Built**: works in this patch and passes automated and browser tests here. It has not been used by a real crew yet; that is the Ohio pilot. Notes say where it stops.
 - **In development**: buildable in software and not done yet.
 - **Needs Kay**: blocked on an account, a provider, money, a legal document or a decision only Kay can make.
 - **Needs field validation**: needs hardware, sensors, physical testing or independent review before it can be called done.
 
 Nothing safety-critical is marked Built unless it works in this patch. Two standing rules apply everywhere: JORDAN never shows a "you are safe" status because no alert arrived, and JORDAN supports barriers, traffic control and emergency procedures rather than replacing them.
 
-**Totals (632 items):** Built 261 · In development 258 · Needs Kay 60 · Needs field validation 53
+**Totals (632 items):** Built 439 · In development 74 · Needs Kay 66 · Needs field validation 53
 
 ### Automations
 
 | Trigger | Status |
 | --- | --- |
-| New employee added → onboarding invitation | Built as share-sheet invite and join code. Automatic email/SMS needs Kay's provider. |
-| Shift assigned → notify worker | Built (notified when added to a crew). |
-| Shift changed → request acknowledgment | In development (needs shift scheduling). |
-| Worker hasn't checked in → notify foreman | Built as roster counts and a one-tap reminder. Automatic timing needs shift start times. |
-| Required inspection fails → corrective action | In development (needs checklists). |
+| New employee added → onboarding invitation | Built as invitations, CSV import, share-sheet invite and join code. Automatic email/SMS needs Kay's provider. |
+| Shift assigned → notify worker | Built. |
+| Shift changed → request acknowledgment | Built. |
+| Worker hasn't checked in → notify foreman | Built (default 15 minutes after shift start, set per company). |
+| Required inspection fails → corrective action | Built. Each failed item opens a hazard and notifies supervisors. |
 | Critical hazard reported → notify safety personnel | Built. |
-| Emergency alert unacknowledged → escalate | Built (3 minutes, all supervisors). Configurable chains in development. |
+| Emergency alert unacknowledged → escalate | Built. Minutes and target are set per company. |
 | Corrective action overdue → notify owner and supervisor | Built. |
 | Hazard repeatedly reported → flag recurring risk | Built. |
-| Severe weather warning → notify jobsites | Needs Kay (weather provider). |
+| Severe weather warning → notify jobsites | Built with US National Weather Service data (US only). Lightning data Needs Kay. |
 | Sensor goes offline → degraded detection status | Needs field validation (no sensors yet). |
 | Wearable battery low → notify | Needs field validation (no wearables yet). |
-| Certification expiring → notify | In development. |
-| Shift ends → crew accountability summary | Built as the daily summary a foreman can share. Automatic sending in development. |
-| Jobsite closes → archive records | In development. |
-| Weekly period ends → management report | In development. |
+| Certification expiring → notify | Built (30 days before and on expiry). |
+| Shift ends → crew accountability summary | Built (foreman told who is still checked in). |
+| Jobsite closes → archive records | Built. |
+| Weekly period ends → management report | Built as an in-app weekly summary to admins. Email needs Kay's provider. |
 
 ### After the first commercial release
 
@@ -71,21 +71,21 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Organization hierarchy | **In development** |  |
 | Departments and divisions | **In development** |  |
 | Multiple offices and regions | **In development** |  |
-| Bulk employee import via CSV | **In development** |  |
+| Bulk employee import via CSV | **Built** | Paste or upload a CSV of names, emails and roles; creates invitations. |
 | Employee directory | **Built** | Team screen. |
-| Employee invitation tracking | **In development** |  |
+| Employee invitation tracking | **Built** | Invitations list shows pending, used and expired; admins can cancel. |
 | Employee activation and deactivation | **Built** | Deactivated people lose access immediately. |
 | Contractor and subcontractor management | **In development** |  |
 | Temporary and seasonal worker access | **In development** |  |
 | Custom roles and permissions | **In development** |  |
 | Supervisor assignments | **Built** | Foreman per crew. |
-| Company safety policies | **In development** |  |
-| Company-wide notification settings | **In development** |  |
-| Safety escalation policies | **In development** |  |
-| Configurable retention policies | **In development** |  |
-| Organization audit logs | **In development** | Actions are recorded in an audit table; no screen to browse them yet. |
+| Company safety policies | **Built** | Stored as documents in the safety document library with versions and acknowledgments. |
+| Company-wide notification settings | **Built** | Weekly summary on/off and escalation settings. Safety alerts can never be turned off. |
+| Safety escalation policies | **Built** | Minutes before an unanswered emergency escalates, and who it goes to (supervisors or admins). |
+| Configurable retention policies | **Built** | Location retention 7-730 days (default 90). Incident records keep a retain-until date. Legal review of periods Needs Kay. |
+| Organization audit logs | **Built** | Admin activity log screen with filters. |
 | Subscription and license management | **Needs Kay** | Needs Kay's pricing and a payment provider. |
-| Company data export | **In development** |  |
+| Company data export | **Built** | Admin downloads a JSON copy of the company's records. |
 
 ## 03. Jobsite management [Core]
 
@@ -94,24 +94,24 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Create and edit jobsites | **Built** |  |
 | Address and GPS-based site setup | **Built** | Tap-to-pin map, typed coordinates, or the phone's location. |
 | Interactive jobsite map | **Built** | OpenStreetMap tiles. A paid tile provider is needed for production traffic (Needs Kay). |
-| Custom jobsite boundaries | **In development** |  |
-| Geofenced work zones | **In development** |  |
-| Linear roadway and highway work zones | **In development** |  |
-| Multiple active work areas | **In development** |  |
+| Custom jobsite boundaries | **Built** | Draw the work zone outline on the map. |
+| Geofenced work zones | **Built** | Check-ins with a location are marked inside or outside the drawn zone. No background tracking. |
+| Linear roadway and highway work zones | **In development** | Can be drawn as a polygon or line today; mile-marker and lane-aware zones are in development. |
+| Multiple active work areas | **Built** | A jobsite can have several zone shapes. |
 | Lane closure documentation | **Built** | Text field per jobsite. |
 | Traffic direction and roadway information | **Built** | Text field per jobsite. |
-| Buffer zone mapping | **In development** |  |
-| Restricted and high-risk areas | **In development** | Can be described in safety notes today; map drawing is in development. |
-| Equipment staging areas | **In development** |  |
-| Emergency access routes | **In development** |  |
+| Buffer zone mapping | **Built** | Drawn as its own map layer. |
+| Restricted and high-risk areas | **Built** | Drawn as restricted areas on the jobsite map. |
+| Equipment staging areas | **Built** | Drawn as staging areas. |
+| Emergency access routes | **Built** | Drawn as access-route lines. |
 | Emergency assembly points | **Built** | Name and optional pin; shown in emergencies. |
 | Jobsite operating hours | **Built** | Free text. |
 | Jobsite status and lifecycle | **Built** | Planned, active, paused, closed. |
 | Assigned supervisors | **Built** | Through crew foremen. |
 | Site-specific emergency contacts | **Built** |  |
-| Site safety plans and documents | **In development** |  |
-| Site duplication and reusable templates | **In development** |  |
-| Jobsite history and archival | **In development** |  |
+| Site safety plans and documents | **Built** | Document library can attach a document to a jobsite. File uploads wait on storage (Needs Kay); text documents work now. |
+| Site duplication and reusable templates | **Built** | Duplicate a jobsite with its notes, contacts and map shapes. |
+| Jobsite history and archival | **Built** | Closing a jobsite archives it and checks everyone out. History screen lists its hazards, checks, alerts and incidents. |
 | Map data freshness and accuracy indicators | **Built** | 'Updated' time on each jobsite; accuracy shown for each attached location. |
 
 ## 04. Crew management & scheduling [Core]
@@ -121,27 +121,27 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Create and manage crews | **Built** |  |
 | Assign workers to crews | **Built** |  |
 | Assign foremen to crews | **Built** |  |
-| Daily and weekly schedule views | **In development** |  |
-| Recurring shift schedules | **In development** |  |
-| Copy previous day's roster | **In development** |  |
-| Bulk shift assignments | **In development** |  |
-| Drag-and-drop scheduling in web portal | **In development** |  |
+| Daily and weekly schedule views | **Built** |  |
+| Recurring shift schedules | **Built** | Repeat a shift daily for up to 4 weeks. |
+| Copy previous day's roster | **Built** | Copies shifts and the people on them. |
+| Bulk shift assignments | **Built** | Add a whole crew to a shift. |
+| Drag-and-drop scheduling in web portal | **Built** | Drag a shift to another day on the desktop week view. |
 | On-duty and off-duty status | **Built** | Checked in / checked out. |
-| Absence and call-out management | **In development** |  |
-| Replacement worker assignment | **In development** |  |
-| Last-minute schedule changes | **In development** |  |
-| Schedule change notifications | **Built** | People are notified when added to a crew. Full shift scheduling is in development. |
-| Worker availability | **In development** |  |
+| Absence and call-out management | **Built** | Workers call out from their shift; foreman is notified. |
+| Replacement worker assignment | **Built** | Foreman picks a replacement from available people. |
+| Last-minute schedule changes | **Built** | Changing a shift notifies the people on it and asks them to confirm. |
+| Schedule change notifications | **Built** | Workers are notified when added to a shift or when it changes. |
+| Worker availability | **Built** |  |
 | Multi-jobsite assignments | **Built** | A person can be on several crews; check-in decides today's site. |
-| Shift handoffs | **In development** |  |
+| Shift handoffs | **Built** | Handoff note and open items per jobsite. |
 | Worker check-in and check-out | **Built** | Works offline; sends when signal returns. |
 | QR-code jobsite check-in | **In development** |  |
 | Optional location-assisted check-in | **Built** | Location attached once, only if the worker ticks the box. |
 | Manual attendance correction | **Built** | Foreman can mark someone here or checked out; marked as corrected. |
 | Real-time crew accountability roster | **Built** | Refreshes every 20 seconds while open. |
-| Missing check-in reminders | **Built** | Foreman taps 'Remind people not checked in'. Automatic reminders need shift start times (In development). |
-| End-of-shift accountability | **In development** |  |
-| Attendance history and export | **In development** |  |
+| Missing check-in reminders | **Built** | Automatic: the foreman is told who on a shift has not checked in (default 15 minutes after start, set per company). |
+| End-of-shift accountability | **Built** | 30 minutes after a shift ends, the foreman is told who is still checked in. |
+| Attendance history and export | **Built** | Worker attendance screen and CSV export. |
 
 ## 05. Worker mobile experience [Core]
 
@@ -154,23 +154,23 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Active jobsite hazards | **Built** | Open hazard count and list. |
 | Current safety alerts | **Built** |  |
 | Jobsite map and safe areas | **Built** | Site pin and assembly point on the map. |
-| Daily safety briefing | **In development** |  |
-| Required checklist access | **In development** |  |
+| Daily safety briefing | **Built** | Workers read and sign the day's briefing. |
+| Required checklist access | **Built** |  |
 | One-tap hazard reporting entry | **Built** | Orange button on home. |
 | Near-miss reporting | **Built** |  |
 | Emergency assistance access | **Built** | Hold-to-activate emergency button on home. |
-| Stop-work request | **In development** | Workers can declare an emergency today; a dedicated stop-work request is in development. |
+| Stop-work request | **Built** | Any worker can stop work at a jobsite. Supervisors are alerted and only a supervisor can lift it, with a note. |
 | Personal safety status | **Built** | Only as the worker's own roll-call answer. By design JORDAN never shows a 'you are safe' status. |
 | Device and notification readiness indicator | **Built** | Connection, items waiting to send, and whether push alerts are on. |
-| Upcoming work schedule | **In development** |  |
-| Schedule change acknowledgment | **In development** |  |
+| Upcoming work schedule | **Built** |  |
+| Schedule change acknowledgment | **Built** |  |
 | Assigned corrective actions | **Built** |  |
-| Safety document access | **In development** |  |
-| Training and certification history | **In development** |  |
+| Safety document access | **Built** |  |
+| Training and certification history | **Built** |  |
 | Personal reporting history | **Built** | 'Mine' tab. |
 | Notification inbox | **Built** | Updates tab under Alerts. |
 | Offline status indicator | **Built** |  |
-| End-of-shift summary | **In development** |  |
+| End-of-shift summary | **Built** | Shown on Home after the shift. |
 
 ## 06. Foreman mobile experience [Core]
 
@@ -180,26 +180,26 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Today's crew roster | **Built** |  |
 | On-duty worker count | **Built** |  |
 | Missing worker indicators | **Built** |  |
-| Jobsite readiness overview | **In development** |  |
+| Jobsite readiness overview | **Built** | Shows which required checks are done and what is still open. It never says the site is safe. |
 | Open hazard overview | **Built** |  |
 | Active emergency overview | **Built** |  |
 | Worker safety status overview | **Built** | Roll call: needs help / no answer / reported OK. |
-| Create and modify shifts | **In development** |  |
+| Create and modify shifts | **Built** |  |
 | Reassign workers | **Built** | Edit crew members and jobsite. |
-| Conduct daily safety briefings | **In development** | A briefing alert template exists; briefing records with sign-off are in development. |
-| Distribute toolbox talks | **In development** |  |
-| Review checklist completion | **In development** |  |
-| Approve jobsite readiness | **In development** |  |
+| Conduct daily safety briefings | **Built** | Briefing with talk text, attendance and sign-off. |
+| Distribute toolbox talks | **Built** |  |
+| Review checklist completion | **Built** |  |
+| Approve jobsite readiness | **Built** | Approving with open items requires a written reason, and the record says so. |
 | Broadcast safety messages | **Built** | Info-level alerts. |
 | Issue targeted emergency alerts | **Built** | Whole jobsite or one crew. |
-| Manage stop-work events | **In development** | A stop-work alert template and all clear exist; a stop-work record is in development. |
+| Manage stop-work events | **Built** |  |
 | Initiate emergency roll calls | **Built** | Declaring an emergency or drill starts a roll call. |
 | Track worker acknowledgments | **Built** | Sent / received / acknowledged per person. |
 | Assign corrective actions | **Built** | Owner and deadline. |
 | Verify hazard resolution | **Built** | Must be someone other than the resolver (admins excepted). |
-| Conduct site inspections | **In development** |  |
-| Escalate issues to safety management | **In development** |  |
-| Complete shift handoff reports | **In development** |  |
+| Conduct site inspections | **Built** | Traffic-control, barrier, PPE and equipment inspections. |
+| Escalate issues to safety management | **Built** | Escalate button on a hazard notifies admins. |
+| Complete shift handoff reports | **Built** |  |
 | Generate daily site summaries | **Built** | On-site count, reports today, open hazards carried forward, not checked in; shareable. |
 
 ## 07. Hazard & near-miss reporting [Core]
@@ -218,7 +218,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Severity and urgency classification | **Built** | Low/medium/high/critical plus 'happening now'. |
 | Automatic timestamp | **Built** | Time the report was made on the phone, even if sent later. |
 | GPS-assisted report location | **Built** | Optional, once. |
-| Manual map pin placement | **In development** |  |
+| Manual map pin placement | **Built** | Place on map when reporting. |
 | Photo and video attachments | **Needs Kay** | Needs a Cloudflare R2 bucket on Kay's account; code is in development. |
 | Optional voice-to-text descriptions | **In development** |  |
 | Anonymous or confidential reporting option | **Built** | Confidential: hidden from other workers, visible to supervisors. Fully anonymous reporting is in development. |
@@ -244,8 +244,8 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Emergency alert templates | **Built** | Vehicle in work zone, speeding traffic, barrier damaged, severe weather, stop work, briefing. |
 | Jobsite-wide alerts | **Built** | Everyone on the jobsite's crews or checked in there. |
 | Crew-specific alerts | **Built** |  |
-| Location-targeted alerts | **In development** | Needs geofences. |
-| Individual worker alerts | **In development** |  |
+| Location-targeted alerts | **Built** | Send to people whose check-in was inside the drawn work zone. Depends on check-in location, not live tracking. |
+| Individual worker alerts | **Built** |  |
 | Native push notifications | **Needs Kay** | Code is built and off. Needs Apple push key, Firebase project, and a push sender on the server. Until then alerts arrive only while the app is open. |
 | In-app emergency alert interface | **Built** | Full-screen alert with sound and vibration while the app is open. |
 | Lock-screen notifications where permitted | **Needs Kay** | Comes with push notifications. |
@@ -255,14 +255,14 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Alert acknowledgment | **Built** | Works offline: queued and clearly marked as not yet sent. |
 | Alert receipt and delivery-state tracking | **Built** | 'Received' means the app loaded it. Push delivery receipts come with push. |
 | Escalation for unacknowledged alerts | **Built** | Emergency alerts unacknowledged after 3 minutes notify all supervisors with names. |
-| Configurable escalation chains | **In development** |  |
+| Configurable escalation chains | **Built** | Per-company escalation minutes and target. Multi-step chains with phone calls need an SMS/voice provider (Needs Kay). |
 | Alert deduplication | **Built** | One active emergency per jobsite; repeated declarations join it. |
 | Alert expiration | **Built** |  |
 | Alert cancellation | **Built** |  |
 | Authorized all-clear messages | **Built** | Supervisors only. |
 | Alert history | **Built** |  |
 | Test and drill alert mode | **Built** | Drills are labeled everywhere. |
-| Notification preference management | **In development** |  |
+| Notification preference management | **Built** | People can mute schedule, reminder, training, announcement and digest notices. Safety alerts cannot be muted. |
 | Permission and connectivity diagnostics | **Built** | Status strip shows connection, queued items and push state. |
 | Stale alert handling | **Built** | Expired or ended alerts are shown as inactive and never pop up. |
 | Clear warning when alert delivery cannot be confirmed | **Built** | Supervisors see who has not received or acknowledged, with a prompt to use radio or go in person. |
@@ -286,85 +286,85 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Worker safe/needs-help/unknown status | **Built** | Shown as 'reported OK', 'needs help', 'no answer'. |
 | Last known worker location with timestamp | **Built** | Location attached to the roll-call answer, with accuracy; supervisors only. |
 | Missing worker escalation | **Built** | Unanswered emergency alerts escalate to supervisors after 3 minutes. |
-| Emergency incident timeline | **In development** |  |
-| Emergency command ownership | **In development** |  |
+| Emergency incident timeline | **Built** | Built from the record of alerts, receipts, roll call and actions. |
+| Emergency command ownership | **Built** | A supervisor takes charge; everyone sees who is in command. |
 | Shift-aware emergency contact routing | **In development** |  |
 | Controlled emergency closure | **Built** | Supervisor note required; must confirm anyone needing help is cared for. |
-| Authorized return-to-work approval | **In development** | Closing note records whether work may resume; a formal approval step is in development. |
-| Post-incident review | **In development** |  |
+| Authorized return-to-work approval | **Built** | Closing an emergency requires a supervisor to state whether work may resume. |
+| Post-incident review | **Built** | Opens an incident record from the emergency. |
 | Emergency drills and drill records | **Built** |  |
 
 ## 10. Digital safety checklists & inspections [Core]
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Daily pre-shift checklist | **In development** |  |
-| Jobsite opening checklist | **In development** |  |
-| Traffic-control inspection checklist | **In development** |  |
-| Barrier inspection checklist | **In development** |  |
-| PPE inspection checklist | **In development** |  |
-| Equipment inspection checklist | **In development** |  |
-| End-of-shift checklist | **In development** |  |
-| Custom checklist builder | **In development** |  |
-| Reusable checklist templates | **In development** |  |
-| Required and optional questions | **In development** |  |
-| Conditional checklist logic | **In development** |  |
-| Pass/fail/not-applicable responses | **In development** |  |
-| Photo evidence requirements | **In development** |  |
-| Electronic signatures | **In development** |  |
-| Automatic completion timestamps | **In development** |  |
-| Recurring inspection schedules | **In development** |  |
-| Incomplete checklist reminders | **In development** |  |
-| Failed inspection escalation | **In development** |  |
-| Corrective action generation | **In development** |  |
-| Supervisor approval | **In development** |  |
-| Jobsite readiness restrictions | **In development** |  |
-| Checklist version history | **In development** |  |
-| Offline checklist completion | **In development** |  |
-| Checklist exports | **In development** |  |
+| Daily pre-shift checklist | **Built** | Starter templates are a starting point; Kay or the company should check them against their own procedures. |
+| Jobsite opening checklist | **Built** |  |
+| Traffic-control inspection checklist | **Built** |  |
+| Barrier inspection checklist | **Built** |  |
+| PPE inspection checklist | **Built** |  |
+| Equipment inspection checklist | **Built** |  |
+| End-of-shift checklist | **Built** |  |
+| Custom checklist builder | **Built** |  |
+| Reusable checklist templates | **Built** |  |
+| Required and optional questions | **Built** |  |
+| Conditional checklist logic | **Built** | Show a question only after a given answer. |
+| Pass/fail/not-applicable responses | **Built** |  |
+| Photo evidence requirements | **Needs Kay** | Questions can be marked photo-required, but photos need file storage (Needs Kay). |
+| Electronic signatures | **Built** | Typed-name signature with time. |
+| Automatic completion timestamps | **Built** |  |
+| Recurring inspection schedules | **Built** | Required-daily checklists recur every shift. |
+| Incomplete checklist reminders | **Built** | Reminder within the hour before a shift if required checks are not done. |
+| Failed inspection escalation | **Built** | Each failed item notifies supervisors. |
+| Corrective action generation | **Built** | Each failed item opens a hazard with a corrective action. |
+| Supervisor approval | **Built** |  |
+| Jobsite readiness restrictions | **Built** | Readiness lists blockers; approving anyway needs a reason. JORDAN does not physically stop work. |
+| Checklist version history | **Built** | Editing a template saves a new version; past runs keep the version they used. |
+| Offline checklist completion | **Built** |  |
+| Checklist exports | **Built** | CSV. |
 
 ## 11. Toolbox talks & safety training [Core]
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Digital toolbox talk library | **In development** |  |
-| Company-created safety briefings | **In development** |  |
-| Daily briefing distribution | **In development** |  |
-| Site-specific hazard briefings | **In development** |  |
-| Worker acknowledgment | **In development** |  |
-| Attendance recording | **In development** |  |
-| Electronic signatures | **In development** |  |
-| Training assignments | **In development** |  |
-| Training completion tracking | **In development** |  |
+| Digital toolbox talk library | **Built** | Six starter talks. They are general and should be reviewed by a safety professional. |
+| Company-created safety briefings | **Built** |  |
+| Daily briefing distribution | **Built** |  |
+| Site-specific hazard briefings | **Built** |  |
+| Worker acknowledgment | **Built** |  |
+| Attendance recording | **Built** |  |
+| Electronic signatures | **Built** | Typed-name signature with time. |
+| Training assignments | **Built** |  |
+| Training completion tracking | **Built** |  |
 | Short knowledge assessments | **In development** |  |
-| Certification and qualification records | **In development** |  |
-| Certification expiration reminders | **In development** |  |
-| Training document uploads | **In development** |  |
-| Role-based training requirements | **In development** |  |
-| Training history export | **In development** |  |
-| Multilingual safety content | **In development** |  |
+| Certification and qualification records | **Built** |  |
+| Certification expiration reminders | **Built** | 30 days before and on expiry, to the holder and admins. |
+| Training document uploads | **Needs Kay** | Needs file storage. |
+| Role-based training requirements | **Built** | Rules assign a talk to everyone with a role. |
+| Training history export | **Built** | CSV. |
+| Multilingual safety content | **In development** | Phase 2 screens and starter content are English only for now. Phase 1 screens have Spanish. |
 
 ## 12. Work-zone mapping & location intelligence [Core]
 
 | Item | Status | Notes |
 | --- | --- | --- |
 | Interactive active-jobsite map | **Built** |  |
-| Roadway-aligned work zones | **In development** |  |
-| Work-zone polygons and boundaries | **In development** |  |
-| Hazard markers | **In development** |  |
+| Roadway-aligned work zones | **In development** | Zones can follow the road when drawn by hand; automatic road alignment is in development. |
+| Work-zone polygons and boundaries | **Built** |  |
+| Hazard markers | **Built** |  |
 | Emergency assembly point markers | **Built** |  |
-| Restricted area visualization | **In development** |  |
-| Traffic-control device locations | **In development** |  |
+| Restricted area visualization | **Built** |  |
+| Traffic-control device locations | **Built** | Device points on the zone map. |
 | Worker location sharing during authorized shifts | **In development** | Deliberately not built in phase 1. Needs Kay's decision and Google Play background-location review. |
 | Location permission management | **Built** | Location is asked for only when the person chooses to attach it; app works without it. |
 | Automatic end-of-shift tracking termination | **In development** | Applies once shift location sharing exists. |
 | Location accuracy indicators | **Built** |  |
 | Last-updated timestamps | **Built** |  |
-| Geofence entry and exit events | **In development** |  |
+| Geofence entry and exit events | **In development** | Inside/outside is recorded at check-in only. Continuous entry/exit needs background location (Kay's decision). |
 | Geofence breach notifications | **In development** |  |
 | Offline site map access where supported | **In development** | Site details work offline; map tiles do not. |
-| Location data retention controls | **In development** |  |
-| Map filters and layers | **In development** |  |
+| Location data retention controls | **Built** | Coordinates are cleared after the company's retention period. |
+| Map filters and layers | **Built** | Zone, restricted, buffer, staging, route and device layers. |
 | Explicit degraded-location status | **Built** | 'Location unavailable' messages; reports still work without location. |
 
 ## 13. Vehicle intrusion & threat detection [Validation required]
@@ -418,43 +418,43 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Jobsite-specific weather conditions | **In development** |  |
-| Severe weather warnings | **In development** |  |
-| Lightning proximity data from a qualified provider | **In development** |  |
-| Heat risk indicators | **In development** |  |
-| Cold exposure indicators | **In development** |  |
-| High-wind warnings | **In development** |  |
-| Reduced visibility alerts | **In development** |  |
-| Weather-based safety reminders | **In development** |  |
-| Weather data timestamps | **In development** |  |
-| Weather provider outage indicators | **In development** |  |
-| Configurable environmental thresholds | **In development** |  |
-| Supervisor weather-related stop-work decisions | **In development** |  |
-| Weather event history | **In development** |  |
+| Jobsite-specific weather conditions | **Built** | US National Weather Service hourly forecast at the jobsite pin. US only. |
+| Severe weather warnings | **Built** | NWS warnings for the pin, checked every 5 minutes for jobsites with people on shift, passed to the crew. |
+| Lightning proximity data from a qualified provider | **Needs Kay** | Needs a paid lightning data provider. JORDAN does not detect lightning. |
+| Heat risk indicators | **Built** | Heat index from NWS temperature and humidity; thresholds set per company. |
+| Cold exposure indicators | **Built** | Wind chill; threshold set per company. |
+| High-wind warnings | **Built** |  |
+| Reduced visibility alerts | **Built** | From fog, smoke and haze in the NWS forecast. |
+| Weather-based safety reminders | **Built** |  |
+| Weather data timestamps | **Built** |  |
+| Weather provider outage indicators | **Built** | Says plainly when the weather service cannot be reached or data is old. |
+| Configurable environmental thresholds | **Built** |  |
+| Supervisor weather-related stop-work decisions | **Built** | Stop-work can be raised for weather. |
+| Weather event history | **Built** |  |
 
 ## 16. Incident management & investigation [Core]
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Formal incident reporting | **In development** |  |
-| Injury and property damage categories | **In development** |  |
-| Vehicle intrusion incident records | **In development** |  |
-| Incident severity classification | **In development** |  |
-| Involved personnel records | **In development** |  |
-| Witness statements | **In development** |  |
-| Evidence attachments | **In development** |  |
-| Incident timeline | **In development** |  |
-| Investigator assignment | **In development** |  |
-| Root-cause analysis workflow | **In development** |  |
-| Contributing factor classification | **In development** |  |
-| Corrective and preventive actions | **In development** |  |
-| Restricted access to sensitive incident records | **In development** |  |
-| Management review and approval | **In development** |  |
-| Incident status tracking | **In development** |  |
-| Evidence preservation and retention | **In development** |  |
-| Regulatory reporting support | **In development** |  |
-| Incident report export | **In development** |  |
-| Post-incident lessons learned | **In development** |  |
+| Formal incident reporting | **Built** |  |
+| Injury and property damage categories | **Built** |  |
+| Vehicle intrusion incident records | **Built** |  |
+| Incident severity classification | **Built** |  |
+| Involved personnel records | **Built** |  |
+| Witness statements | **Built** |  |
+| Evidence attachments | **Needs Kay** | Needs file storage. Links to hazard reports and emergencies work now. |
+| Incident timeline | **Built** |  |
+| Investigator assignment | **Built** |  |
+| Root-cause analysis workflow | **Built** | Five-whys and root cause. |
+| Contributing factor classification | **Built** |  |
+| Corrective and preventive actions | **Built** | Linked through hazards and corrective actions. |
+| Restricted access to sensitive incident records | **Built** | Injury records are visible only to admins, the investigator and the reporter. |
+| Management review and approval | **Built** |  |
+| Incident status tracking | **Built** |  |
+| Evidence preservation and retention | **Built** | Retain-until date and legal hold. Retention periods need legal review (Needs Kay). |
+| Regulatory reporting support | **Built** | Recordable flag and CSV export. It is not an OSHA 300 log and has not been reviewed by a lawyer. |
+| Incident report export | **Built** | CSV and print. |
+| Post-incident lessons learned | **Built** |  |
 
 ## 17. Corrective action management [Core]
 
@@ -478,16 +478,16 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Company announcements | **In development** |  |
+| Company announcements | **Built** |  |
 | Jobsite announcements | **Built** | Info alerts to a jobsite. |
 | Crew announcements | **Built** | Info alerts to a crew. |
 | Safety message broadcasts | **Built** |  |
 | Report-specific comments | **Built** |  |
 | Corrective action discussions | **Built** | Comments on the report. |
 | Mention and assignment notifications | **Built** | Assignment notifications. Mentions are in development. |
-| Required announcement acknowledgments | **In development** |  |
-| Shift handoff notes | **In development** |  |
-| Safety bulletin distribution | **In development** |  |
+| Required announcement acknowledgments | **Built** |  |
+| Shift handoff notes | **Built** |  |
+| Safety bulletin distribution | **Built** | Announcements marked as safety bulletins. |
 | Communication history | **Built** | Alert history and report timelines. |
 | Abuse reporting and moderation controls | **In development** |  |
 | Restricted communication permissions | **Built** | Only supervisors can send alerts. |
@@ -496,19 +496,19 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Executive safety overview | **In development** |  |
+| Executive safety overview | **Built** | Insights screen. |
 | Live active-jobsite directory | **Built** | Safety operations screen, works on desktop. |
-| Company-wide jobsite map | **In development** |  |
+| Company-wide jobsite map | **Built** |  |
 | Active crew counts | **Built** |  |
 | Emergency monitoring dashboard | **Built** |  |
 | Open hazard dashboard | **Built** |  |
 | Unacknowledged alert dashboard | **Built** |  |
 | Overdue corrective actions | **Built** |  |
-| Inspection completion monitoring | **In development** |  |
-| Training compliance monitoring | **In development** |  |
-| Incident management workspace | **In development** |  |
-| Company and regional filtering | **In development** |  |
-| Historical trend views | **In development** |  |
+| Inspection completion monitoring | **Built** |  |
+| Training compliance monitoring | **Built** |  |
+| Incident management workspace | **Built** |  |
+| Company and regional filtering | **In development** | Filter by jobsite works; regions are in development. |
+| Historical trend views | **Built** | By week. |
 | Global search | **In development** |  |
 | Custom saved views | **In development** |  |
 | Role-based dashboard access | **Built** | Supervisors only. |
@@ -519,48 +519,48 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Hazard frequency analytics | **In development** |  |
-| Near-miss trends | **In development** |  |
-| Incident trends | **In development** |  |
-| Vehicle intrusion trends | **In development** |  |
+| Hazard frequency analytics | **Built** |  |
+| Near-miss trends | **Built** |  |
+| Incident trends | **Built** |  |
+| Vehicle intrusion trends | **Built** |  |
 | Recurring hazard identification | **Built** |  |
-| Jobsite risk heatmaps | **In development** |  |
-| Time-of-day risk patterns | **In development** |  |
-| Hazard resolution time | **In development** |  |
-| Corrective action completion rate | **In development** |  |
-| Alert acknowledgment time | **In development** |  |
-| Alert delivery performance | **In development** |  |
-| Inspection completion rates | **In development** |  |
-| Training completion rates | **In development** |  |
-| Exposure-adjusted incident metrics where data permits | **In development** |  |
-| Data completeness indicators | **In development** |  |
-| Configurable date filters | **In development** |  |
-| Jobsite and region comparisons | **In development** |  |
-| Weekly and monthly safety summaries | **In development** |  |
-| CSV and PDF reporting | **In development** |  |
-| Scheduled report distribution | **In development** |  |
-| Explainable risk indicators without unsupported safety guarantees | **In development** |  |
+| Jobsite risk heatmaps | **Built** | Map of where reports were made. Counts only. |
+| Time-of-day risk patterns | **Built** |  |
+| Hazard resolution time | **Built** |  |
+| Corrective action completion rate | **Built** |  |
+| Alert acknowledgment time | **Built** |  |
+| Alert delivery performance | **Built** | In-app receipts. Push delivery stats wait on push setup. |
+| Inspection completion rates | **Built** |  |
+| Training completion rates | **Built** |  |
+| Exposure-adjusted incident metrics where data permits | **In development** | Needs hours worked data. |
+| Data completeness indicators | **Built** |  |
+| Configurable date filters | **Built** |  |
+| Jobsite and region comparisons | **Built** | By jobsite; regions in development. |
+| Weekly and monthly safety summaries | **Built** | Weekly in-app summary to admins. Email delivery needs an email provider. |
+| CSV and PDF reporting | **Built** | CSV downloads; PDF through print. |
+| Scheduled report distribution | **Needs Kay** | Needs an email provider. |
+| Explainable risk indicators without unsupported safety guarantees | **Built** | 'Worth a look' lists reasons, never a score or a safe rating. |
 
 ## 21. Compliance & documentation [Core]
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Central safety document library | **In development** |  |
-| Site-specific safety plans | **In development** |  |
-| Emergency action plans | **In development** |  |
-| Traffic-control plan storage | **In development** |  |
-| Document version control | **In development** |  |
-| Required document acknowledgment | **In development** |  |
-| Inspection evidence records | **In development** |  |
-| Training evidence records | **In development** |  |
-| Electronic signature history | **In development** |  |
-| Record retention configuration | **In development** |  |
-| Audit-ready activity history | **In development** | Recorded; no export screen yet. |
-| OSHA recordkeeping support where applicable | **In development** |  |
-| Regulatory report exports | **In development** |  |
+| Central safety document library | **Built** | Text documents now; file uploads need storage (Needs Kay). |
+| Site-specific safety plans | **Built** |  |
+| Emergency action plans | **Built** |  |
+| Traffic-control plan storage | **Built** | As text or a link; drawings need file storage. |
+| Document version control | **Built** |  |
+| Required document acknowledgment | **Built** |  |
+| Inspection evidence records | **Built** |  |
+| Training evidence records | **Built** |  |
+| Electronic signature history | **Built** |  |
+| Record retention configuration | **Built** |  |
+| Audit-ready activity history | **Built** | Activity log screen and exports. |
+| OSHA recordkeeping support where applicable | **Needs Kay** | A recordable flag exists. Real OSHA support needs legal and safety review. |
+| Regulatory report exports | **Built** | CSV exports. Format review by a safety professional Needs Kay. |
 | Jurisdiction-specific configuration | **In development** |  |
-| Legal hold and evidence preservation | **In development** |  |
-| Restricted access to medical and injury records | **In development** |  |
+| Legal hold and evidence preservation | **Built** |  |
+| Restricted access to medical and injury records | **Built** |  |
 
 ## 22. External integrations & developer platform [Core / phased]
 
@@ -593,7 +593,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Offline access to emergency procedures | **Built** | 'What JORDAN can and cannot do' and Call 911 work offline; site emergency procedure documents are in development. |
 | Offline access to cached site information | **Built** |  |
 | Offline hazard reporting | **Built** |  |
-| Offline checklist completion | **In development** |  |
+| Offline checklist completion | **Built** |  |
 | Local draft preservation | **Built** | Unsent reports, check-ins and roll-call answers stay on the phone. |
 | Encrypted local data storage | **In development** |  |
 | Automatic synchronization | **Built** | Every 20 seconds and on reconnect. |
@@ -662,7 +662,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | On-duty location collection limits | **Built** | Location only when the person attaches it. |
 | Employee data visibility controls | **Built** | By role. |
 | Data export and deletion workflows | **Built** | Deletion built; export in development. |
-| Data retention and deletion policies | **In development** |  |
+| Data retention and deletion policies | **Built** | Location retention and account deletion are built. The written policy needs Kay and legal review. |
 | Tamper-evident audit records | **In development** |  |
 | Dependency vulnerability scanning | **In development** |  |
 | Security incident response plan | **Needs Kay** |  |
@@ -734,17 +734,17 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Company administrator documentation | **In development** |  |
 | Emergency feature limitations documentation | **Built** | 'What JORDAN can and cannot do'. |
 | Contact support workflow | **Needs Kay** | Support page built; Kay supplies the support email. |
-| Bug reporting | **In development** |  |
-| Feature request submission | **In development** |  |
+| Bug reporting | **Built** | In-app feedback. |
+| Feature request submission | **Built** |  |
 | Support ticket tracking | **In development** |  |
-| Diagnostic information sharing with consent | **In development** |  |
+| Diagnostic information sharing with consent | **Built** | Only sent if the person ticks the box. |
 | Internal JORDAN administration portal | **In development** |  |
 | Company provisioning tools | **In development** |  |
 | Restricted and audited support access | **In development** |  |
 | Platform incident announcements | **In development** |  |
-| Release notes | **In development** |  |
+| Release notes | **Built** |  |
 | Customer onboarding materials | **In development** |  |
-| Pilot feedback collection | **In development** |  |
+| Pilot feedback collection | **Built** |  |
 
 ## 29. Testing & safety assurance [Launch blocker]
 

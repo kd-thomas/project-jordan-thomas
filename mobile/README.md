@@ -12,7 +12,12 @@ an installable web app at the service address.
   with acknowledgments, emergencies with roll call, updates inbox, safety
   operations overview, offline outbox, English and Spanish, Road and Sunlight
   appearances, privacy policy, terms and support pages.
-- `apps/worksite-link/backend/` API (`platform.mjs`), migrations 0004 and 0005,
+- Phase 2 workday screens (`apps/jordan/workday.js`): shifts and schedule,
+  checklists and inspections, jobsite readiness, briefings and toolbox talks,
+  training and certifications, incident records, stop-work, announcements,
+  safety documents, work zone map drawing, weather, insights and exports,
+  company settings and activity log. These screens are English only for now.
+- `apps/worksite-link/backend/` API (`platform.mjs`, `workday.mjs`), migrations 0004 to 0006,
   automations on a 5-minute schedule, production config, and tests.
 - `mobile/` Capacitor 8 project with `ios/` and `android/` ready to open in Xcode
   and Android Studio, icons and splash screens from the approved J mark.
@@ -25,7 +30,7 @@ cd apps/worksite-link/backend
 npx wrangler d1 migrations apply jordan-worksite-link-local --local
 npx wrangler dev
 # open http://localhost:8787  (old phone preview: http://localhost:8787/preview/)
-node --test test/            # 14 API test groups
+node --test test/            # 26 API tests
 ```
 
 ## Steps only Kay can do, in order
