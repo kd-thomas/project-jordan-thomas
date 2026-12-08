@@ -30,7 +30,7 @@ cd apps/worksite-link/backend
 npx wrangler d1 migrations apply jordan-worksite-link-local --local
 npx wrangler dev
 # open http://localhost:8787  (old phone preview: http://localhost:8787/preview/)
-node --test test/            # 26 API tests
+node --test 'test/*.test.mjs'   # 26 API tests
 ```
 
 ## Steps only Kay can do, in order
