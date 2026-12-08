@@ -252,9 +252,11 @@ test("emergency: any member declares, roll call, closing needs care for people w
   assert.equal(r.data.people[0].name, "Ray Two");
   assert.equal(r.data.people[0].latitude, 40.1);
   assert.equal((await t.call("POST", "/api/v1/emergencies/" + eid + "/close", { token: w1.token, body: { note: "x" } })).status, 403);
-  assert.equal((await t.call("POST", "/api/v1/emergencies/" + eid + "/close", { token: a.admin.token, body: { note: "EMS on scene" } })).status, 409);
-  const closed = await t.call("POST", "/api/v1/emergencies/" + eid + "/close", { token: a.admin.token, body: { note: "EMS took Ray to hospital", confirmNeedsHelp: true } });
+  assert.equal((await t.call("POST", "/api/v1/emergencies/" + eid + "/close", { token: a.admin.token, body: { note: "EMS on scene" } })).status, 400, "must say whether work resumes");
+  assert.equal((await t.call("POST", "/api/v1/emergencies/" + eid + "/close", { token: a.admin.token, body: { note: "EMS on scene", workMayResume: false } })).status, 409);
+  const closed = await t.call("POST", "/api/v1/emergencies/" + eid + "/close", { token: a.admin.token, body: { note: "EMS took Ray to hospital", confirmNeedsHelp: true, workMayResume: false } });
   assert.ok(closed.data.emergency.closedAt);
+  assert.equal(closed.data.emergency.workMayResume, false);
   assert.equal((await t.call("GET", "/api/v1/emergencies", { token: w1.token })).data.emergencies.length, 0);
 });
 

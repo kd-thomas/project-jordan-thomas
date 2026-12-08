@@ -1,4 +1,6 @@
-// JORDAN platform API, phase 1.
+// JORDAN platform API, phase 1 core. Phase 2 workday features live in
+// workday.mjs and plug in through handleWorkday and runWorkdayAutomations.
+import { handleWorkday, runWorkdayAutomations, workdayHome, insideZone, companySettings, applyInvitation, mutedTopic } from "./workday.mjs";
 //
 // Accounts, companies and roles, jobsites, crews and check-in, hazard
 // reports, alerts and emergencies. Every company-owned query is scoped by
@@ -6,14 +8,14 @@
 
 const SESSION_DAYS = 30;
 const PBKDF2_ITERATIONS = 100000; // Cloudflare Workers' upper limit for PBKDF2.
-const ROLES = ["admin", "foreman", "worker"];
-const SUPERVISORS = ["admin", "foreman"];
-const HAZARD_CATEGORIES = [
+export const ROLES = ["admin", "foreman", "worker"];
+export const SUPERVISORS = ["admin", "foreman"];
+export const HAZARD_CATEGORIES = [
   "Vehicle intrusion", "Speeding or dangerous driver", "Barrier or traffic-control failure",
   "Equipment or machinery", "Environmental", "PPE", "Unsafe work practice",
   "Crash", "Worker injury", "Other",
 ];
-const SEVERITIES = ["low", "medium", "high", "critical"];
+export const SEVERITIES = ["low", "medium", "high", "critical"];
 const HAZARD_FLOW = {
   acknowledge: { from: ["open"], to: "acknowledged" },
   start: { from: ["open", "acknowledged"], to: "in_progress" },
@@ -21,7 +23,7 @@ const HAZARD_FLOW = {
   verify: { from: ["resolved"], to: "verified" },
   reopen: { from: ["resolved", "verified"], to: "open" },
 };
-const EMERGENCY_TYPES = {
+export const EMERGENCY_TYPES = {
   vehicle_intrusion: "Vehicle intrusion",
   medical: "Medical emergency",
   fire_evacuation: "Fire or evacuation",
@@ -37,13 +39,13 @@ export class HttpError extends Error {
   }
 }
 
-const fail = (status, message) => { throw new HttpError(status, message); };
-const now = () => new Date().toISOString();
-const uuid = () => crypto.randomUUID();
+export const fail = (status, message) => { throw new HttpError(status, message); };
+export const now = () => new Date().toISOString();
+export const uuid = () => crypto.randomUUID();
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 
-function json(body, status = 200) {
+export function json(body, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
@@ -67,7 +69,7 @@ function sameText(a, b) {
 
 // ---- Input checks -------------------------------------------------------
 
-function text(value, max, { required = false, field = "Field" } = {}) {
+export function text(value, max, { required = false, field = "Field" } = {}) {
   if (value === undefined || value === null || value === "") {
     if (required) fail(400, field + " is required.");
     return null;
@@ -79,7 +81,7 @@ function text(value, max, { required = false, field = "Field" } = {}) {
   return trimmed || null;
 }
 
-function oneOf(value, options, field, fallback) {
+export function oneOf(value, options, field, fallback) {
   if (value === undefined || value === null || value === "") {
     if (fallback !== undefined) return fallback;
     fail(400, field + " is required.");
@@ -95,26 +97,26 @@ function coordinate(value, limit) {
   return number;
 }
 
-function point(input, prefix = "") {
+export function point(input, prefix = "") {
   const lat = coordinate(input[prefix ? prefix + "Latitude" : "latitude"], 90);
   const lng = coordinate(input[prefix ? prefix + "Longitude" : "longitude"], 180);
   if ((lat === null) !== (lng === null)) fail(400, "Location needs both latitude and longitude.");
   return [lat, lng];
 }
 
-function id(value, field = "Id") {
+export function id(value, field = "Id") {
   if (typeof value !== "string" || !/^[a-f0-9-]{36}$/.test(value)) fail(400, field + " is not valid.");
   return value;
 }
 
-function isoTime(value, field) {
+export function isoTime(value, field) {
   if (value === undefined || value === null || value === "") return null;
   const date = new Date(value);
   if (typeof value !== "string" || Number.isNaN(date.getTime())) fail(400, field + " is not a valid time.");
   return date.toISOString();
 }
 
-async function readJson(request) {
+export async function readJson(request) {
   if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
     fail(415, "Send JSON.");
   }
@@ -178,21 +180,21 @@ async function context(request, db) {
   };
 }
 
-function requireCompany(ctx) {
+export function requireCompany(ctx) {
   if (!ctx.companyId) fail(403, "Join or create a company first.");
 }
 
-function requireRole(ctx, roles) {
+export function requireRole(ctx, roles) {
   requireCompany(ctx);
   if (!roles.includes(ctx.role)) fail(403, "Your role cannot do that.");
 }
 
-async function audit(db, ctx, action, entity, entityId) {
+export async function audit(db, ctx, action, entity, entityId) {
   await db.prepare("INSERT INTO audit_log (id, company_id, user_id, action, entity, entity_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(uuid(), ctx?.companyId ?? null, ctx?.userId ?? null, action, entity, entityId, now()).run();
 }
 
-async function supervisorsOf(db, companyId) {
+export async function supervisorsOf(db, companyId) {
   const { results } = await db.prepare(
     "SELECT user_id FROM memberships WHERE company_id = ? AND status = 'active' AND role IN ('admin', 'foreman')"
   ).bind(companyId).all();
@@ -200,8 +202,16 @@ async function supervisorsOf(db, companyId) {
 }
 
 // Writes to each person's inbox, and sends a push when push is set up.
-async function notify(env, companyId, userIds, { kind, title, body, link }, exceptUserId) {
-  const ids = [...new Set(userIds.filter(Boolean))].filter((u) => u !== exceptUserId);
+export async function notify(env, companyId, userIds, { kind, title, body, link }, exceptUserId) {
+  let ids = [...new Set(userIds.filter(Boolean))].filter((u) => u !== exceptUserId);
+  const topic = mutedTopic(kind);
+  if (topic && ids.length) {
+    const { results } = await env.DB.prepare(
+      `SELECT user_id FROM notification_prefs WHERE company_id = ? AND topic = ? AND muted = 1 AND user_id IN (${ids.map(() => "?").join(",")})`
+    ).bind(companyId, topic, ...ids).all();
+    const muted = new Set(results.map((r) => r.user_id));
+    ids = ids.filter((u) => !muted.has(u));
+  }
   if (!ids.length) return 0;
   const stamp = now();
   await env.DB.batch(ids.map((userId) => env.DB.prepare(
@@ -211,7 +221,7 @@ async function notify(env, companyId, userIds, { kind, title, body, link }, exce
   return ids.length;
 }
 
-async function companyRow(db, ctx, table, rowId, label) {
+export async function companyRow(db, ctx, table, rowId, label) {
   const row = await db.prepare(`SELECT * FROM ${table} WHERE id = ? AND company_id = ?`)
     .bind(id(rowId), ctx.companyId).first();
   if (!row) fail(404, label + " not found.");
@@ -361,13 +371,15 @@ async function joinCompany(request, env, ctx) {
   const existing = await env.DB.prepare("SELECT role, status FROM memberships WHERE user_id = ? AND company_id = ?")
     .bind(ctx.userId, company.id).first();
   if (existing?.status === "deactivated") fail(403, "Your access to this company was turned off. Contact your company admin.");
+  let role = existing?.role ?? "worker";
   if (!existing) {
     await env.DB.prepare("INSERT INTO memberships (user_id, company_id, role, created_at) VALUES (?, ?, 'worker', ?)")
       .bind(ctx.userId, company.id, now()).run();
+    role = await applyInvitation(env, company.id, ctx.userId) ?? role;
   }
   await env.DB.prepare("UPDATE sessions SET company_id = ? WHERE id = ?").bind(company.id, ctx.sessionId).run();
   await audit(env.DB, { companyId: company.id, userId: ctx.userId }, "company.joined", "company", company.id);
-  return json({ companyId: company.id, companyName: company.name, role: existing?.role ?? "worker" });
+  return json({ companyId: company.id, companyName: company.name, role });
 }
 
 async function switchCompany(request, env, ctx) {
@@ -444,12 +456,13 @@ function jobsiteFields(input) {
   };
 }
 
-function presentJobsite(row) {
+export function presentJobsite(row) {
   return row && {
     id: row.id, name: row.name, address: row.address, latitude: row.latitude, longitude: row.longitude,
     status: row.status, operatingHours: row.operating_hours, roadway: row.roadway, laneClosures: row.lane_closures,
     assemblyPoint: row.assembly_point, assemblyLatitude: row.assembly_latitude, assemblyLongitude: row.assembly_longitude,
     emergencyContacts: row.emergency_contacts, safetyNotes: row.safety_notes, updatedAt: row.updated_at,
+    archivedAt: row.archived_at ?? null,
   };
 }
 
@@ -467,9 +480,19 @@ async function saveJobsite(request, env, ctx, jobsiteId) {
   const columns = Object.keys(fields);
   const stamp = now();
   if (jobsiteId) {
-    await companyRow(env.DB, ctx, "jobsites", jobsiteId, "Jobsite");
+    const before = await companyRow(env.DB, ctx, "jobsites", jobsiteId, "Jobsite");
     await env.DB.prepare(`UPDATE jobsites SET ${columns.map((c) => c + " = ?").join(", ")}, updated_at = ? WHERE id = ? AND company_id = ?`)
       .bind(...Object.values(fields), stamp, jobsiteId, ctx.companyId).run();
+    // Closing a jobsite archives it: everyone still checked in is checked
+    // out and the records stay for history. Reopening clears the archive mark.
+    if (fields.status === "closed" && before.status !== "closed") {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE jobsites SET archived_at = ? WHERE id = ?").bind(stamp, jobsiteId),
+        env.DB.prepare("UPDATE checkins SET checked_out_at = ? WHERE jobsite_id = ? AND checked_out_at IS NULL").bind(stamp, jobsiteId),
+      ]);
+    } else if (fields.status !== "closed" && before.archived_at) {
+      await env.DB.prepare("UPDATE jobsites SET archived_at = NULL WHERE id = ?").bind(jobsiteId).run();
+    }
   } else {
     jobsiteId = uuid();
     await env.DB.prepare(
@@ -545,7 +568,7 @@ async function saveCrew(request, env, ctx, crewId) {
 
 // ---- Check-in and roster ------------------------------------------------
 
-async function openCheckin(db, ctx) {
+export async function openCheckin(db, ctx) {
   return db.prepare(
     "SELECT ch.id, ch.jobsite_id AS jobsiteId, ch.checked_in_at AS checkedInAt, j.name AS jobsiteName FROM checkins ch " +
     "JOIN jobsites j ON j.id = ch.jobsite_id WHERE ch.user_id = ? AND ch.company_id = ? AND ch.checked_out_at IS NULL " +
@@ -568,11 +591,13 @@ async function checkIn(request, env, ctx, jobsiteId) {
     statements.push(env.DB.prepare("UPDATE checkins SET checked_out_at = ? WHERE id = ?").bind(stamp, current.id));
   }
   const checkinId = uuid();
+  const inside = latitude === null ? null : await insideZone(env.DB, ctx.companyId, site.id, latitude, longitude);
   statements.push(env.DB.prepare(
-    "INSERT INTO checkins (id, company_id, jobsite_id, user_id, method, checked_in_at, latitude, longitude, accuracy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-  ).bind(checkinId, ctx.companyId, site.id, ctx.userId, latitude === null ? "manual" : "location", stamp, latitude, longitude, accuracy));
+    "INSERT INTO checkins (id, company_id, jobsite_id, user_id, method, checked_in_at, latitude, longitude, accuracy, inside_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(checkinId, ctx.companyId, site.id, ctx.userId, latitude === null ? "manual" : "location", stamp, latitude, longitude, accuracy,
+    inside === null ? null : inside ? 1 : 0));
   await env.DB.batch(statements);
-  return json({ checkin: { id: checkinId, jobsiteId: site.id, jobsiteName: site.name, checkedInAt: stamp } }, 201);
+  return json({ checkin: { id: checkinId, jobsiteId: site.id, jobsiteName: site.name, checkedInAt: stamp, insideZone: inside } }, 201);
 }
 
 async function checkOut(env, ctx) {
@@ -684,11 +709,20 @@ export async function runAutomations(env, at = new Date()) {
 
   // Emergency alerts nobody has acknowledged after 3 minutes go to every
   // supervisor in the company, naming who has not answered.
-  const cutoff = new Date(at.getTime() - 3 * 6e4).toISOString();
-  const { results: alerts } = await env.DB.prepare(
-    "SELECT a.id, a.company_id, a.title, j.name AS jobsite FROM alerts a JOIN jobsites j ON j.id = a.jobsite_id " +
-    "WHERE a.severity = 'emergency' AND a.ended_at IS NULL AND a.expires_at > ? AND a.escalated_at IS NULL AND a.created_at <= ?"
+  // Each company sets its own wait (1 to 15 minutes, default 3) and who is
+  // escalated to (all supervisors, or admins only).
+  const cutoff = new Date(at.getTime() - 60 * 6e4).toISOString();
+  const { results: candidates } = await env.DB.prepare(
+    "SELECT a.id, a.company_id, a.title, a.created_at, c.settings, j.name AS jobsite FROM alerts a JOIN jobsites j ON j.id = a.jobsite_id " +
+    "JOIN companies c ON c.id = a.company_id " +
+    "WHERE a.severity = 'emergency' AND a.ended_at IS NULL AND a.expires_at > ? AND a.escalated_at IS NULL AND a.created_at >= ?"
   ).bind(stamp, cutoff).all();
+  const alerts = candidates.filter((a) => {
+    const settings = companySettings(a.settings);
+    a.minutes = settings.escalationMinutes;
+    a.escalateTo = settings.escalateTo;
+    return Date.parse(a.created_at) <= at.getTime() - a.minutes * 6e4;
+  });
   for (const alert of alerts) {
     const { results: silent } = await env.DB.prepare(
       "SELECT u.name FROM alert_receipts r JOIN users u ON u.id = r.user_id WHERE r.alert_id = ? AND r.acknowledged_at IS NULL"
@@ -696,10 +730,13 @@ export async function runAutomations(env, at = new Date()) {
     await env.DB.prepare("UPDATE alerts SET escalated_at = ? WHERE id = ?").bind(stamp, alert.id).run();
     if (!silent.length) continue;
     summary.escalated += 1;
-    await notify(env, alert.company_id, await supervisorsOf(env.DB, alert.company_id), {
+    const targets = alert.escalateTo === "admins"
+      ? (await env.DB.prepare("SELECT user_id FROM memberships WHERE company_id = ? AND status = 'active' AND role = 'admin'").bind(alert.company_id).all()).results.map((r) => r.user_id)
+      : await supervisorsOf(env.DB, alert.company_id);
+    await notify(env, alert.company_id, targets, {
       kind: "alert.escalation",
       title: silent.length + " not answering: " + alert.title,
-      body: "No acknowledgment after 3 minutes from: " + silent.map((p) => p.name).join(", ").slice(0, 400) + ". Reach them by radio or in person.",
+      body: "No acknowledgment after " + alert.minutes + " minutes from: " + silent.map((p) => p.name).join(", ").slice(0, 400) + ". Reach them by radio or in person.",
       link: "/alerts/" + alert.id,
     });
   }
@@ -717,6 +754,7 @@ export async function runAutomations(env, at = new Date()) {
       body: "This corrective action passed its deadline and is not resolved.", link: "/hazards/" + hazard.id,
     });
   }
+  Object.assign(summary, await runWorkdayAutomations(env, at));
   return summary;
 }
 
@@ -907,7 +945,7 @@ async function hazardAction(request, env, ctx, hazardId) {
 
 // ---- Alerts -------------------------------------------------------------
 
-async function audienceFor(db, ctx, alert) {
+export async function audienceFor(db, ctx, alert) {
   // Who an alert is for: the crew it targets, or everyone assigned to or
   // checked in at the jobsite in the last 16 hours, plus supervisors.
   const since = new Date(Date.now() - 16 * 36e5).toISOString();
@@ -924,14 +962,29 @@ async function audienceFor(db, ctx, alert) {
   return ids;
 }
 
-async function createAlert(env, ctx, { jobsiteId, crewId, severity, title, body, drill, minutes }) {
+export async function createAlert(env, ctx, { jobsiteId, crewId, severity, title, body, drill, minutes, userIds, zoneOnly }) {
   const alertId = uuid();
   const stamp = now();
   const expires = new Date(Date.now() + minutes * 6e4).toISOString();
   await env.DB.prepare(
     "INSERT INTO alerts (id, company_id, jobsite_id, crew_id, severity, title, body, drill, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(alertId, ctx.companyId, jobsiteId, crewId, severity, title, body, drill ? 1 : 0, ctx.userId, stamp, expires).run();
-  const audience = await audienceFor(env.DB, ctx, { crew_id: crewId, jobsite_id: jobsiteId });
+  let audience;
+  if (userIds) {
+    // One named worker (or a short list), checked against the company.
+    const { results } = await env.DB.prepare(
+      `SELECT user_id FROM memberships WHERE company_id = ? AND status = 'active' AND user_id IN (${userIds.map(() => "?").join(",")})`
+    ).bind(ctx.companyId, ...userIds).all();
+    audience = new Set(results.map((r) => r.user_id));
+  } else if (zoneOnly) {
+    // People whose last check-in placed them inside the drawn work zone.
+    const { results } = await env.DB.prepare(
+      "SELECT user_id FROM checkins WHERE company_id = ? AND jobsite_id = ? AND checked_out_at IS NULL AND inside_zone = 1"
+    ).bind(ctx.companyId, jobsiteId).all();
+    audience = new Set(results.map((r) => r.user_id));
+  } else {
+    audience = await audienceFor(env.DB, ctx, { crew_id: crewId, jobsite_id: jobsiteId });
+  }
   audience.delete(ctx.userId);
   if (audience.size) {
     await env.DB.batch([...audience].map((userId) =>
@@ -948,8 +1001,9 @@ async function sendAlert(request, env, ctx) {
   const site = await companyRow(env.DB, ctx, "jobsites", input.jobsiteId, "Jobsite");
   const crewId = input.crewId ? (await companyRow(env.DB, ctx, "crews", input.crewId, "Crew")).id : null;
   const minutes = Math.max(5, Math.min(24 * 60, Number(input.expiresInMinutes) || 120));
+  const userIds = input.userId ? [id(input.userId, "Worker")] : undefined;
   const result = await createAlert(env, ctx, {
-    jobsiteId: site.id, crewId,
+    jobsiteId: site.id, crewId: userIds ? null : crewId, userIds, zoneOnly: !userIds && !crewId && input.zoneOnly === true,
     severity: oneOf(input.severity, ALERT_SEVERITIES, "Severity", "warning"),
     title: text(input.title, 80, { required: true, field: "Title" }),
     body: text(input.body, 1000, { required: true, field: "Message" }),
@@ -1065,8 +1119,8 @@ async function getEmergency(env, ctx, emergencyId, status = 200) {
   requireCompany(ctx);
   const row = await env.DB.prepare(
     "SELECT e.*, j.name AS jobsite_name, j.address, j.latitude AS site_latitude, j.longitude AS site_longitude, j.assembly_point, " +
-    "j.emergency_contacts, u.name AS declared_by_name FROM emergencies e JOIN jobsites j ON j.id = e.jobsite_id " +
-    "LEFT JOIN users u ON u.id = e.declared_by WHERE e.id = ? AND e.company_id = ?"
+    "j.emergency_contacts, u.name AS declared_by_name, cu.name AS commander_name FROM emergencies e JOIN jobsites j ON j.id = e.jobsite_id " +
+    "LEFT JOIN users u ON u.id = e.declared_by LEFT JOIN users cu ON cu.id = e.commander_user_id WHERE e.id = ? AND e.company_id = ?"
   ).bind(id(emergencyId), ctx.companyId).first();
   if (!row) fail(404, "Emergency not found.");
 
@@ -1096,6 +1150,8 @@ async function getEmergency(env, ctx, emergencyId, status = 200) {
       siteLatitude: row.site_latitude, siteLongitude: row.site_longitude, assemblyPoint: row.assembly_point,
       emergencyContacts: row.emergency_contacts, declaredBy: row.declared_by_name ?? "Former member", declaredAt: row.declared_at,
       latitude: row.latitude, longitude: row.longitude, closedAt: row.closed_at, closingNote: row.closing_note,
+      workMayResume: row.work_may_resume === null ? null : Boolean(row.work_may_resume),
+      commanderUserId: row.commander_user_id, commanderName: row.commander_name ?? null, incidentId: row.incident_id,
       myStatus: answers.find((a) => a.userId === ctx.userId)?.status ?? "unknown",
     },
     counts: {
@@ -1138,17 +1194,18 @@ async function closeEmergency(request, env, ctx, emergencyId) {
   const emergency = await companyRow(env.DB, ctx, "emergencies", emergencyId, "Emergency");
   if (emergency.closed_at) fail(409, "This emergency is already closed.");
   const note = text(input.note, 1000, { required: true, field: "Closing note" });
+  if (typeof input.workMayResume !== "boolean") fail(400, "Say whether work may resume.");
   const { count } = await env.DB.prepare("SELECT COUNT(*) AS count FROM roll_call WHERE emergency_id = ? AND status = 'needs_help'")
     .bind(emergency.id).first();
   if (count && input.confirmNeedsHelp !== true) fail(409, count + " person still needs help. Confirm they are cared for before closing.");
-  await env.DB.prepare("UPDATE emergencies SET closed_at = ?, closed_by = ?, closing_note = ? WHERE id = ?")
-    .bind(now(), ctx.userId, note, emergency.id).run();
+  await env.DB.prepare("UPDATE emergencies SET closed_at = ?, closed_by = ?, closing_note = ?, work_may_resume = ? WHERE id = ?")
+    .bind(now(), ctx.userId, note, input.workMayResume ? 1 : 0, emergency.id).run();
   if (emergency.alert_id) {
     await env.DB.prepare("UPDATE alerts SET ended_at = ?, end_reason = 'all_clear' WHERE id = ? AND ended_at IS NULL")
       .bind(now(), emergency.alert_id).run();
     await createAlert(env, ctx, {
       jobsiteId: emergency.jobsite_id, crewId: null, severity: "info",
-      title: (emergency.drill ? "Drill ended" : "Emergency closed") + ": all clear", body: note,
+      title: (emergency.drill ? "Drill ended" : "Emergency closed") + (input.workMayResume ? ": work may resume" : ": work stays stopped"), body: note,
       drill: Boolean(emergency.drill), minutes: 60,
     });
   }
@@ -1203,6 +1260,7 @@ async function home(url, env, ctx) {
     unreadNotifications: (await env.DB.prepare("SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND company_id = ? AND read_at IS NULL")
       .bind(ctx.userId, ctx.companyId).first()).count,
     emergencies: emergencies.results.map((e) => ({ ...e, drill: Boolean(e.drill), typeLabel: EMERGENCY_TYPES[e.type] })),
+    ...(await workdayHome(env, ctx, siteId, checkin)),
     serverTime: stamp,
   });
 }
@@ -1336,6 +1394,9 @@ export async function handlePlatform(request, env, url) {
     if ((m = route(/^\/emergencies\/([^/]+)$/)) && method === "GET") return await getEmergency(env, ctx, m[1]);
     if ((m = route(/^\/emergencies\/([^/]+)\/roll-call$/)) && method === "POST") return await rollCallAnswer(request, env, ctx, m[1]);
     if ((m = route(/^\/emergencies\/([^/]+)\/close$/)) && method === "POST") return await closeEmergency(request, env, ctx, m[1]);
+
+    const handled = await handleWorkday(request, env, url, ctx, path, method);
+    if (handled) return handled;
 
     return json({ error: "Not found." }, 404);
   } catch (err) {
