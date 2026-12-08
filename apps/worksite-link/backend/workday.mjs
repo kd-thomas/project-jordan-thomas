@@ -12,6 +12,7 @@ import {
   HAZARD_CATEGORIES, SEVERITIES, EMERGENCY_TYPES,
 } from "./platform.mjs";
 import { STARTER_CHECKLISTS, STARTER_TALKS, STARTER_NOTE } from "./starter-content.mjs";
+import { enqueueEvent } from "./company.mjs";
 
 // ---- Small helpers --------------------------------------------------------
 
@@ -87,6 +88,8 @@ const DEFAULT_SETTINGS = {
   coldF: 20,
   locationRetentionDays: 90,
   weeklySummary: true,
+  requireAdminMfa: false,
+  timeZone: "America/New_York",
 };
 
 export function companySettings(raw) {
@@ -96,6 +99,11 @@ export function companySettings(raw) {
     if (saved[key] !== undefined && typeof saved[key] === typeof fallback) out[key] = saved[key];
   }
   return out;
+}
+
+function validTimeZone(value) {
+  const zone = String(value ?? "America/New_York");
+  try { new Intl.DateTimeFormat("en-US", { timeZone: zone }); return zone; } catch { fail(400, "Pick a valid time zone."); }
 }
 
 async function settingsFor(env, companyId) {
@@ -120,8 +128,14 @@ async function saveSettings(request, env, ctx) {
     coldF: clamp(input.coldF, -40, 50, "Cold limit"),
     locationRetentionDays: clamp(input.locationRetentionDays, 7, 730, "Location retention"),
     weeklySummary: Boolean(input.weeklySummary),
+    requireAdminMfa: Boolean(input.requireAdminMfa),
+    timeZone: validTimeZone(input.timeZone),
   };
   if (settings.heatDangerF <= settings.heatCautionF) fail(400, "Heat danger must be above heat caution.");
+  if (settings.requireAdminMfa) {
+    const me = await one(env, "SELECT mfa_enabled_at FROM users WHERE id = ?", ctx.userId);
+    if (!me?.mfa_enabled_at) fail(400, "Turn on two-step sign-in for yourself first, so you are not locked out.");
+  }
   await run(env, "UPDATE companies SET settings = ? WHERE id = ?", JSON.stringify(settings), ctx.companyId);
   await audit(env.DB, ctx, "company.settings", "company", ctx.companyId);
   return json({ settings });
@@ -319,7 +333,7 @@ async function shiftNotice(env, ctx, shiftRows, kind, title, body) {
 }
 
 async function createShifts(request, env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "schedule.manage");
   const input = await readJson(request);
   const site = await companyRow(env.DB, ctx, "jobsites", input.jobsiteId, "Jobsite");
   if (site.status === "closed") fail(400, "This jobsite is closed.");
@@ -356,7 +370,7 @@ async function createShifts(request, env, ctx) {
 }
 
 async function updateShift(request, env, ctx, shiftId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "schedule.manage");
   const shift = await companyRow(env.DB, ctx, "shifts", shiftId, "Shift");
   if (shift.status === "cancelled") fail(409, "This shift was cancelled.");
   const input = await readJson(request);
@@ -378,7 +392,7 @@ async function updateShift(request, env, ctx, shiftId) {
 }
 
 async function cancelShift(env, ctx, shiftId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "schedule.manage");
   const shift = await companyRow(env.DB, ctx, "shifts", shiftId, "Shift");
   if (shift.status === "cancelled") return json({ cancelled: true });
   await run(env, "UPDATE shifts SET status = 'cancelled', version = version + 1, updated_at = ? WHERE id = ?", now(), shift.id);
@@ -389,7 +403,7 @@ async function cancelShift(env, ctx, shiftId) {
 }
 
 async function copyShifts(request, env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "schedule.manage");
   const input = await readJson(request);
   const fromStart = isoTime(input.fromStart, "Day to copy");
   const toStart = isoTime(input.toStart, "Day to fill");
@@ -447,7 +461,7 @@ async function reportCallout(request, env, ctx, shiftId) {
 }
 
 async function assignReplacement(request, env, ctx, absenceId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "schedule.manage");
   const absence = await companyRow(env.DB, ctx, "absences", absenceId, "Call-out");
   const input = await readJson(request);
   const replacement = await member(env, ctx, input.userId);
@@ -468,7 +482,7 @@ async function assignReplacement(request, env, ctx, absenceId) {
 }
 
 async function addToShift(request, env, ctx, shiftId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "schedule.manage");
   const shift = await companyRow(env.DB, ctx, "shifts", shiftId, "Shift");
   const input = await readJson(request);
   const person = await member(env, ctx, input.userId);
@@ -762,7 +776,7 @@ async function listRuns(url, env, ctx) {
 }
 
 async function approveRun(request, env, ctx, runId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "checklists.approve");
   const r = await companyRow(env.DB, ctx, "checklist_runs", runId, "Checklist");
   if (r.approval !== "pending") fail(409, "This checklist is not waiting for approval.");
   if (r.user_id === ctx.userId && ctx.role !== "admin") fail(403, "Someone other than the person who completed it must approve it.");
@@ -831,7 +845,7 @@ async function getReadiness(env, ctx, jobsiteId) {
 }
 
 async function approveReadiness(request, env, ctx, jobsiteId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "checklists.approve");
   const site = await companyRow(env.DB, ctx, "jobsites", jobsiteId, "Jobsite");
   const state = await readinessState(env, ctx, site);
   const input = await readJson(request);
@@ -864,7 +878,7 @@ async function listTalks(env, ctx) {
 }
 
 async function saveTalk(request, env, ctx, talkId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "briefings.run");
   const input = await readJson(request);
   const fields = [
     text(input.title, 120, { required: true, field: "Title" }),
@@ -886,7 +900,7 @@ async function saveTalk(request, env, ctx, talkId) {
 }
 
 async function createBriefing(request, env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "briefings.run");
   const input = await readJson(request);
   const site = await companyRow(env.DB, ctx, "jobsites", input.jobsiteId, "Jobsite");
   const crewId = input.crewId ? (await companyRow(env.DB, ctx, "crews", input.crewId, "Crew")).id : null;
@@ -958,7 +972,7 @@ async function signBriefing(request, env, ctx, briefingId) {
 }
 
 async function assignTraining(request, env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "training.manage");
   const input = await readJson(request);
   const talk = await companyRow(env.DB, ctx, "talks", input.talkId, "Talk");
   const dueAt = isoTime(input.dueAt, "Due date");
@@ -1008,13 +1022,19 @@ async function completeTraining(request, env, ctx, assignmentId) {
   const a = await companyRow(env.DB, ctx, "training_assignments", assignmentId, "Training");
   if (a.user_id !== ctx.userId) fail(403, "This training is assigned to someone else.");
   const input = await readJson(request);
+  // When the talk has a knowledge check, completion needs a passing attempt.
+  const talk = await one(env, "SELECT quiz FROM talks WHERE id = ?", a.talk_id);
+  if (parse(talk?.quiz, []).length) {
+    const passed = await one(env, "SELECT 1 FROM quiz_attempts WHERE company_id = ? AND user_id = ? AND talk_id = ? AND passed = 1", ctx.companyId, ctx.userId, a.talk_id);
+    if (!passed) fail(409, "Pass the short knowledge check first.");
+  }
   await run(env, "UPDATE training_assignments SET completed_at = COALESCE(completed_at, ?), signature_name = COALESCE(signature_name, ?) WHERE id = ?",
     now(), text(input.signatureName, 80, { required: true, field: "Signature" }), a.id);
   return myTraining(env, ctx);
 }
 
 async function trainingOverview(env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "training.manage");
   const assignments = await rows(env,
     "SELECT a.id, u.name, a.user_id AS userId, t.title, a.due_at AS dueAt, a.completed_at AS completedAt FROM training_assignments a " +
     "JOIN users u ON u.id = a.user_id JOIN talks t ON t.id = a.talk_id WHERE a.company_id = ? ORDER BY a.completed_at IS NOT NULL, a.due_at, u.name LIMIT 2000", ctx.companyId);
@@ -1112,6 +1132,7 @@ async function createIncident(request, env, ctx) {
     kind: "incident.reported", title: INCIDENT_TYPES[type] + " reported at " + site.name, body: "Open JORDAN to start the investigation.", link: "/incidents/" + incidentId,
   }, ctx.userId);
   await audit(env.DB, ctx, "incident.reported", "incident", incidentId);
+  await enqueueEvent(env, ctx.companyId, "incident.reported", { id: incidentId, jobsiteId: site.id, type });
   return getIncident(env, ctx, incidentId, 201);
 }
 
@@ -1266,6 +1287,7 @@ async function raiseStopWork(request, env, ctx) {
     kind: "stopwork.raised", title: "Stop-work at " + site.name, body: reason.slice(0, 300), link: "/stop-work/" + stopId,
   }, ctx.userId);
   await audit(env.DB, ctx, "stopwork.raised", "stop_work", stopId);
+  await enqueueEvent(env, ctx.companyId, "stopwork.raised", { id: stopId, jobsiteId: site.id });
   return getStopWork(env, ctx, stopId, 201);
 }
 
@@ -1349,7 +1371,7 @@ async function emergencyTimeline(env, ctx, emergencyId) {
 }
 
 async function escalateHazard(request, env, ctx, hazardId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "hazards.manage");
   const h = await companyRow(env.DB, ctx, "hazards", hazardId, "Report");
   const input = await readJson(request);
   const note = text(input.note, 1000, { required: true, field: "Why it needs safety management" });
@@ -1363,7 +1385,7 @@ async function escalateHazard(request, env, ctx, hazardId) {
 // ---- Announcements, bulletins and documents --------------------------------------------------
 
 async function createAnnouncement(request, env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "announcements.send");
   const input = await readJson(request);
   const site = input.jobsiteId ? await companyRow(env.DB, ctx, "jobsites", input.jobsiteId, "Jobsite") : null;
   const audience = site
@@ -1389,7 +1411,7 @@ async function listAnnouncements(env, ctx) {
   const list = await rows(env,
     "SELECT a.*, j.name AS jobsite_name, u.name AS author, (SELECT acknowledged_at FROM announcement_acks k WHERE k.announcement_id = a.id AND k.user_id = ?) AS my_ack, " +
     "(SELECT COUNT(*) FROM announcement_acks k WHERE k.announcement_id = a.id) AS ack_count FROM announcements a LEFT JOIN jobsites j ON j.id = a.jobsite_id " +
-    "LEFT JOIN users u ON u.id = a.created_by WHERE a.company_id = ? ORDER BY a.created_at DESC LIMIT 100", ctx.userId, ctx.companyId);
+    "LEFT JOIN users u ON u.id = a.created_by WHERE a.company_id = ? AND (a.hidden_at IS NULL OR ? = 1) ORDER BY a.created_at DESC LIMIT 100", ctx.userId, ctx.companyId, ctx.role === "admin" ? 1 : 0);
   return json({
     announcements: list.filter((a) => isSupervisor(ctx) || a.created_by === ctx.userId || parse(a.audience, []).includes(ctx.userId)).map((a) => ({
       id: a.id, kind: a.kind, title: a.title, body: a.body, jobsiteName: a.jobsite_name, author: a.author ?? "Former member", createdAt: a.created_at,
@@ -1407,7 +1429,7 @@ async function ackAnnouncement(env, ctx, announcementId) {
 }
 
 async function announcementReceipts(env, ctx, announcementId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "announcements.send");
   const a = await companyRow(env.DB, ctx, "announcements", announcementId, "Announcement");
   const audience = parse(a.audience, []);
   const acks = await rows(env, "SELECT user_id, acknowledged_at FROM announcement_acks WHERE announcement_id = ?", a.id);
@@ -1438,7 +1460,7 @@ async function listDocuments(url, env, ctx) {
 }
 
 async function saveDocument(request, env, ctx, familyId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "documents.manage");
   const input = await readJson(request);
   const link = text(input.link, 500);
   if (link && !/^https:\/\/[^\s]+$/.test(link)) fail(400, "Links must start with https://");
@@ -1505,7 +1527,7 @@ async function listFeatures(env, ctx, jobsiteId) {
 }
 
 async function saveFeature(request, env, ctx, jobsiteId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "zones.edit");
   const site = await companyRow(env.DB, ctx, "jobsites", jobsiteId, "Jobsite");
   const input = await readJson(request);
   const kind = oneOf(input.kind, Object.keys(FEATURE_KINDS), "Kind");
@@ -1523,7 +1545,7 @@ async function saveFeature(request, env, ctx, jobsiteId) {
 }
 
 async function deleteFeature(env, ctx, jobsiteId, featureId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "zones.edit");
   await run(env, "DELETE FROM map_features WHERE id = ? AND company_id = ? AND jobsite_id = ?", id(featureId), ctx.companyId, id(jobsiteId));
   return listFeatures(env, ctx, jobsiteId);
 }
@@ -1549,7 +1571,7 @@ async function duplicateJobsite(request, env, ctx, jobsiteId) {
 }
 
 async function jobsiteHistory(env, ctx, jobsiteId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "reports.view");
   const site = await companyRow(env.DB, ctx, "jobsites", jobsiteId, "Jobsite");
   const q = (sql) => rows(env, sql, ctx.companyId, site.id);
   const [hazards, incidents, briefings, checklists, stops, emergencies, handoffs] = await Promise.all([
@@ -1586,12 +1608,22 @@ function weekStart(iso, tzOffset) {
 }
 
 async function analytics(url, env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "reports.view");
   const { from, to } = range(url, [-90, 0]);
   const tz = Math.max(-840, Math.min(840, Number(url.searchParams.get("tz")) || 0));
   const jobsiteId = url.searchParams.get("jobsiteId") ? id(url.searchParams.get("jobsiteId"), "Jobsite") : null;
-  const siteFilter = jobsiteId ? " AND jobsite_id = ?" : "";
-  const v = (...extra) => [ctx.companyId, from, to, ...(jobsiteId ? [jobsiteId] : []), ...extra];
+  // A region, office or division narrows to its jobsites (and those of units under it).
+  const orgUnitId = url.searchParams.get("orgUnitId") ? id(url.searchParams.get("orgUnitId"), "Region") : null;
+  let siteIds = jobsiteId ? [jobsiteId] : null;
+  if (orgUnitId && !jobsiteId) {
+    const units = await rows(env, "SELECT id, parent_id FROM org_units WHERE company_id = ?", ctx.companyId);
+    const keep = new Set([orgUnitId]);
+    for (let grew = true; grew;) { grew = false; for (const u of units) if (u.parent_id && keep.has(u.parent_id) && !keep.has(u.id)) { keep.add(u.id); grew = true; } }
+    siteIds = (await rows(env, `SELECT id FROM jobsites WHERE company_id = ? AND org_unit_id IN (${[...keep].map(() => "?").join(",")})`, ctx.companyId, ...keep)).map((r) => r.id);
+    if (!siteIds.length) siteIds = ["none"];
+  }
+  const siteFilter = siteIds ? ` AND jobsite_id IN (${siteIds.map(() => "?").join(",")})` : "";
+  const v = (...extra) => [ctx.companyId, from, to, ...(siteIds ?? []), ...extra];
 
   const hazards = await rows(env, "SELECT id, jobsite_id, category, severity, near_miss, latitude, longitude, note, status, due_at, reported_at, source FROM hazards WHERE company_id = ? AND reported_at >= ? AND reported_at < ?" + siteFilter, ...v());
   const resolvedEvents = hazards.length
@@ -1605,7 +1637,7 @@ async function analytics(url, env, ctx) {
   const incidentRows = await rows(env, "SELECT type, severity, occurred_at FROM incidents WHERE company_id = ? AND occurred_at >= ? AND occurred_at < ?" + siteFilter, ...v());
   const training = await one(env, "SELECT COUNT(*) AS assigned, SUM(completed_at IS NOT NULL) AS completed FROM training_assignments WHERE company_id = ?", ctx.companyId);
   const hours = await one(env, "SELECT SUM((julianday(COALESCE(checked_out_at, ?)) - julianday(checked_in_at)) * 24) AS hours FROM checkins WHERE company_id = ? AND checked_in_at >= ? AND checked_in_at < ?" + siteFilter,
-    now(), ctx.companyId, from, to, ...(jobsiteId ? [jobsiteId] : []));
+    now(), ctx.companyId, from, to, ...(siteIds ?? []));
   const sites = await rows(env, "SELECT id, name FROM jobsites WHERE company_id = ?", ctx.companyId);
 
   const count = (list, key) => Object.entries(list.reduce((m, r) => ((m[key(r)] = (m[key(r)] ?? 0) + 1), m), {})).map(([k, n]) => ({ key: k, count: n })).sort((a, b) => b.count - a.count);
@@ -1676,6 +1708,8 @@ async function analytics(url, env, ctx) {
     exposure: {
       hoursOnSite: exposureHours,
       hazardsPer1000Hours: exposureHours >= 200 ? Math.round((hazards.length / exposureHours) * 10000) / 10 : null,
+      // The standard rate: incidents per 200,000 hours (100 people working a year).
+      incidentsPer200kHours: exposureHours >= 2000 ? Math.round((incidentRows.length / exposureHours) * 200000 * 10) / 10 : null,
       note: exposureHours >= 200 ? "Hours come from check-ins and check-outs." : "Not enough checked-in hours for a fair rate.",
     },
     dataCompleteness: hazards.length ? {
@@ -1690,7 +1724,7 @@ async function analytics(url, env, ctx) {
 // ---- Exports, audit log and company data ---------------------------------------------------
 
 async function exportCsv(url, env, ctx, kind) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "reports.export");
   const { from, to } = range(url, [-90, 1]);
   const stamp = new Date().toISOString().slice(0, 10);
   await audit(env.DB, ctx, "export." + kind, "company", ctx.companyId);

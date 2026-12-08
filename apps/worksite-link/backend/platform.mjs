@@ -1,6 +1,8 @@
 // JORDAN platform API, phase 1 core. Phase 2 workday features live in
 // workday.mjs and plug in through handleWorkday and runWorkdayAutomations.
 import { handleWorkday, runWorkdayAutomations, workdayHome, insideZone, companySettings, applyInvitation, mutedTopic } from "./workday.mjs";
+import { handleCompanyPlatform, permissionsFor, enqueueEvent, recordServiceEvent, runCompanyAutomations } from "./company.mjs";
+import { queueJob } from "./integrations.mjs";
 //
 // Accounts, companies and roles, jobsites, crews and check-in, hazard
 // reports, alerts and emergencies. Every company-owned query is scoped by
@@ -43,24 +45,24 @@ export const fail = (status, message) => { throw new HttpError(status, message);
 export const now = () => new Date().toISOString();
 export const uuid = () => crypto.randomUUID();
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+export const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 
 export function json(body, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-async function sha256(text) {
+export async function sha256(text) {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 }
 
-async function hashPassword(password, saltHex) {
+export async function hashPassword(password, saltHex) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS }, key, 256);
   return hex(new Uint8Array(bits));
 }
 
-function sameText(a, b) {
+export function sameText(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -129,14 +131,14 @@ export async function readJson(request) {
 
 // ---- Sessions and access -----------------------------------------------
 
-async function limit(env, request, scope) {
+export async function limit(env, request, scope) {
   if (!env.AUTH_LIMITER) return;
   const ip = request.headers.get("CF-Connecting-IP") || "local";
   const { success } = await env.AUTH_LIMITER.limit({ key: scope + ":" + ip });
   if (!success) fail(429, "Too many attempts. Wait a minute and try again.");
 }
 
-async function createSession(db, userId, companyId, deviceLabel) {
+export async function createSession(db, userId, companyId, deviceLabel) {
   const token = "jt_" + randomHex(32);
   const sessionId = uuid();
   const created = now();
@@ -165,11 +167,21 @@ async function context(request, db) {
   }
 
   let role = null;
+  let grants = new Set();
+  let adminLocked = false;
   if (session.companyId) {
     const membership = await db.prepare(
-      "SELECT role FROM memberships WHERE user_id = ? AND company_id = ? AND status = 'active'"
+      "SELECT m.role, m.access_until AS accessUntil, m.org_unit_id AS orgUnitId, r.permissions, c.settings, u.mfa_enabled_at AS mfaOn " +
+      "FROM memberships m JOIN companies c ON c.id = m.company_id JOIN users u ON u.id = m.user_id " +
+      "LEFT JOIN custom_roles r ON r.id = m.custom_role_id AND r.company_id = m.company_id " +
+      "WHERE m.user_id = ? AND m.company_id = ? AND m.status = 'active'"
     ).bind(session.userId, session.companyId).first();
-    role = membership?.role ?? null;
+    // Temporary and seasonal access ends on its own.
+    if (membership && (!membership.accessUntil || membership.accessUntil > now())) {
+      role = membership.role;
+      grants = permissionsFor(membership.permissions);
+      adminLocked = role === "admin" && !membership.mfaOn && companySettings(membership.settings).requireAdminMfa;
+    }
   }
   return {
     sessionId: session.id,
@@ -177,6 +189,8 @@ async function context(request, db) {
     name: session.name,
     companyId: role ? session.companyId : null,
     role,
+    grants,
+    adminLocked,
   };
 }
 
@@ -184,14 +198,35 @@ export function requireCompany(ctx) {
   if (!ctx.companyId) fail(403, "Join or create a company first.");
 }
 
-export function requireRole(ctx, roles) {
+// A custom role can grant one named permission on top of the base role.
+export function requireRole(ctx, roles, grant) {
   requireCompany(ctx);
-  if (!roles.includes(ctx.role)) fail(403, "Your role cannot do that.");
+  const allowed = roles.includes(ctx.role) || Boolean(grant && ctx.grants?.has(grant));
+  if (!allowed) fail(403, "Your role cannot do that.");
+  if (ctx.adminLocked && ctx.role === "admin" && !roles.includes("foreman") && !(grant && ctx.grants?.has(grant))) {
+    fail(403, "Your company requires two-step sign-in for admins. Turn it on in Me, Security.");
+  }
 }
 
-export async function audit(db, ctx, action, entity, entityId) {
-  await db.prepare("INSERT INTO audit_log (id, company_id, user_id, action, entity, entity_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(uuid(), ctx?.companyId ?? null, ctx?.userId ?? null, action, entity, entityId, now()).run();
+// Each company's activity log is a hash chain: every row stores the hash of
+// the row before it, so editing or deleting a row is detectable.
+export function auditHash(prev, row) {
+  return sha256([prev ?? "", row.seq, row.id, row.company_id ?? "", row.user_id ?? "", row.action, row.entity, row.entity_id ?? "", row.created_at, row.detail ?? ""].join("|"));
+}
+
+export async function audit(db, ctx, action, entity, entityId, detail) {
+  const companyId = ctx?.companyId ?? null;
+  const last = await db.prepare(
+    "SELECT seq, hash FROM audit_log WHERE " + (companyId ? "company_id = ?" : "company_id IS NULL") + " AND seq IS NOT NULL ORDER BY seq DESC LIMIT 1"
+  ).bind(...(companyId ? [companyId] : [])).first();
+  const row = {
+    id: uuid(), company_id: companyId, user_id: ctx?.userId ?? null, action, entity, entity_id: entityId ?? null,
+    created_at: now(), seq: (last?.seq ?? 0) + 1, detail: detail ? String(detail).slice(0, 500) : null,
+  };
+  const prev = last?.hash ?? null;
+  const hash = await auditHash(prev, row);
+  await db.prepare("INSERT INTO audit_log (id, company_id, user_id, action, entity, entity_id, created_at, seq, prev_hash, hash, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(row.id, row.company_id, row.user_id, action, entity, row.entity_id, row.created_at, row.seq, prev, hash, row.detail).run();
 }
 
 export async function supervisorsOf(db, companyId) {
@@ -217,7 +252,7 @@ export async function notify(env, companyId, userIds, { kind, title, body, link 
   await env.DB.batch(ids.map((userId) => env.DB.prepare(
     "INSERT INTO notifications (id, company_id, user_id, kind, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(uuid(), companyId, userId, kind, title.slice(0, 120), body.slice(0, 500), link ?? null, stamp)));
-  if (env.PUSH) await env.PUSH.send(env, ids, { title, body, link }).catch(() => {});
+  if (env.PUSH) await env.PUSH.send(env, ids, { title, body, link }).catch((e) => queueJob(env, "push", { userIds: ids, message: { title, body, link } }, e));
   return ids.length;
 }
 
@@ -272,6 +307,15 @@ async function signIn(request, env) {
   // Hash even when the account is missing so timing does not reveal accounts.
   const hash = await hashPassword(String(input.password ?? ""), user?.password_salt ?? "00".repeat(16));
   if (!user || !sameText(hash, user.password_hash)) fail(401, "Email or password is incorrect.");
+
+  // Two-step sign-in: hand back a short-lived challenge instead of a session.
+  const mfa = await env.DB.prepare("SELECT mfa_enabled_at FROM users WHERE id = ?").bind(user.id).first();
+  if (mfa?.mfa_enabled_at) {
+    const challenge = uuid();
+    await env.DB.prepare("INSERT INTO mfa_challenges (id, user_id, device_label, expires_at) VALUES (?, ?, ?, ?)")
+      .bind(challenge, user.id, text(input.device, 80), new Date(Date.now() + 5 * 6e4).toISOString()).run();
+    return json({ mfaRequired: true, challenge });
+  }
 
   const membership = await env.DB.prepare(
     "SELECT company_id FROM memberships WHERE user_id = ? AND status = 'active' ORDER BY created_at LIMIT 1"
@@ -576,7 +620,7 @@ export async function openCheckin(db, ctx) {
   ).bind(ctx.userId, ctx.companyId).first();
 }
 
-async function checkIn(request, env, ctx, jobsiteId) {
+export async function checkIn(request, env, ctx, jobsiteId, via = null) {
   requireCompany(ctx);
   const site = await companyRow(env.DB, ctx, "jobsites", jobsiteId, "Jobsite");
   if (site.status === "closed") fail(400, "This jobsite is closed.");
@@ -593,9 +637,9 @@ async function checkIn(request, env, ctx, jobsiteId) {
   const checkinId = uuid();
   const inside = latitude === null ? null : await insideZone(env.DB, ctx.companyId, site.id, latitude, longitude);
   statements.push(env.DB.prepare(
-    "INSERT INTO checkins (id, company_id, jobsite_id, user_id, method, checked_in_at, latitude, longitude, accuracy, inside_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO checkins (id, company_id, jobsite_id, user_id, method, checked_in_at, latitude, longitude, accuracy, inside_zone, via) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(checkinId, ctx.companyId, site.id, ctx.userId, latitude === null ? "manual" : "location", stamp, latitude, longitude, accuracy,
-    inside === null ? null : inside ? 1 : 0));
+    inside === null ? null : inside ? 1 : 0, via));
   await env.DB.batch(statements);
   return json({ checkin: { id: checkinId, jobsiteId: site.id, jobsiteName: site.name, checkedInAt: stamp, insideZone: inside } }, 201);
 }
@@ -608,7 +652,7 @@ async function checkOut(env, ctx) {
 }
 
 async function correctAttendance(request, env, ctx, jobsiteId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "attendance.manage");
   await companyRow(env.DB, ctx, "jobsites", jobsiteId, "Jobsite");
   const input = await readJson(request);
   const userId = id(input.userId, "Worker");
@@ -670,7 +714,7 @@ async function roster(url, env, ctx, jobsiteId) {
 }
 
 async function remindMissing(env, ctx, jobsiteId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "attendance.manage");
   const response = await roster(new URL("https://x/"), env, ctx, jobsiteId);
   const data = await response.json();
   const missing = data.people.filter((p) => p.expected && p.status === "not_checked_in").map((p) => p.userId);
@@ -755,6 +799,7 @@ export async function runAutomations(env, at = new Date()) {
     });
   }
   Object.assign(summary, await runWorkdayAutomations(env, at));
+  Object.assign(summary, await runCompanyAutomations(env, at));
   return summary;
 }
 
@@ -764,8 +809,9 @@ function presentHazard(row, ctx) {
   return {
     id: row.id, jobsiteId: row.jobsite_id, jobsiteName: row.jobsite_name, category: row.category,
     severity: row.severity, nearMiss: Boolean(row.near_miss), happeningNow: Boolean(row.happening_now),
-    note: row.note, latitude: row.latitude, longitude: row.longitude, status: row.status,
+    note: row.hidden_at ? (SUPERVISORS.includes(ctx.role) ? row.note : "Note hidden by an admin.") : row.note, latitude: row.latitude, longitude: row.longitude, status: row.status,
     confidential: Boolean(row.confidential),
+    noteHidden: Boolean(row.hidden_at),
     reporterName: row.confidential && !SUPERVISORS.includes(ctx.role) ? (row.reporter_user_id === ctx.userId ? "You" : "Confidential") : (row.reporter_name ?? "Former member"),
     mine: row.reporter_user_id === ctx.userId,
     assignedUserId: row.assigned_user_id, assignedName: row.assigned_name, dueAt: row.due_at,
@@ -854,6 +900,7 @@ async function createHazard(request, env, ctx) {
       link: "/hazards?view=open",
     });
   }
+  await enqueueEvent(env, ctx.companyId, "hazard.reported", { id: hazardId, jobsiteId: site.id, category: fields.category, severity: fields.severity, nearMiss: Boolean(fields.near_miss) });
   return getHazard(env, ctx, hazardId, 201);
 }
 
@@ -889,7 +936,7 @@ async function hazardAction(request, env, ctx, hazardId) {
   if (action === "comment") {
     if (!note) fail(400, "Write a comment.");
   } else if (action === "assign") {
-    requireRole(ctx, SUPERVISORS);
+    requireRole(ctx, SUPERVISORS, "hazards.manage");
     const assignee = id(input.assigneeId, "Assignee");
     const member = await env.DB.prepare("SELECT 1 FROM memberships WHERE user_id = ? AND company_id = ? AND status = 'active'")
       .bind(assignee, ctx.companyId).first();
@@ -902,6 +949,13 @@ async function hazardAction(request, env, ctx, hazardId) {
     if (!supervisor && !(isAssignee && ["start", "resolve"].includes(action))) fail(403, "Your role cannot do that.");
     if (!HAZARD_FLOW[action].from.includes(row.status)) fail(409, "This report changed. Refresh and try again.");
     if (["resolve", "reopen"].includes(action) && !note) fail(400, action === "resolve" ? "Describe what was done." : "Say why it is reopened.");
+    if (action === "resolve") {
+      // A corrective action that waits on another cannot be resolved first.
+      const waiting = await env.DB.prepare(
+        "SELECT h.category FROM hazard_dependencies d JOIN hazards h ON h.id = d.depends_on_id WHERE d.hazard_id = ? AND h.status NOT IN ('resolved', 'verified', 'closed') LIMIT 1"
+      ).bind(row.id).first();
+      if (waiting) fail(409, "This waits on another open item (" + waiting.category + "). Finish that one first.");
+    }
     if (action === "verify" && row.status === "resolved") {
       const resolver = await env.DB.prepare("SELECT user_id FROM hazard_events WHERE hazard_id = ? AND type = 'resolve' ORDER BY created_at DESC LIMIT 1")
         .bind(row.id).first();
@@ -991,12 +1045,13 @@ export async function createAlert(env, ctx, { jobsiteId, crewId, severity, title
       env.DB.prepare("INSERT OR IGNORE INTO alert_receipts (alert_id, user_id) VALUES (?, ?)").bind(alertId, userId)));
   }
   await audit(env.DB, ctx, "alert.sent", "alert", alertId);
-  if (env.PUSH) await env.PUSH.send(env, [...audience], { title, body, severity, alertId }).catch(() => {});
+  if (env.PUSH) await env.PUSH.send(env, [...audience], { title, body, severity, alertId }).catch((e) => queueJob(env, "push", { userIds: [...audience], message: { title, body, severity, alertId } }, e));
+  if (!drill) await enqueueEvent(env, ctx.companyId, "alert.sent", { id: alertId, jobsiteId: jobsiteId ?? null, severity, title });
   return { alertId, audienceSize: audience.size, pushConfigured: Boolean(env.PUSH) };
 }
 
 async function sendAlert(request, env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "alerts.send");
   const input = await readJson(request);
   const site = await companyRow(env.DB, ctx, "jobsites", input.jobsiteId, "Jobsite");
   const crewId = input.crewId ? (await companyRow(env.DB, ctx, "crews", input.crewId, "Crew")).id : null;
@@ -1051,7 +1106,7 @@ async function acknowledgeAlert(env, ctx, alertId) {
 }
 
 async function endAlert(request, env, ctx, alertId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "alerts.send");
   const input = await readJson(request);
   const reason = oneOf(input.reason, ["cancelled", "all_clear"], "Reason");
   const alert = await companyRow(env.DB, ctx, "alerts", alertId, "Alert");
@@ -1069,7 +1124,7 @@ async function endAlert(request, env, ctx, alertId) {
 }
 
 async function alertReceipts(env, ctx, alertId) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "alerts.send");
   const alert = await companyRow(env.DB, ctx, "alerts", alertId, "Alert");
   const { results } = await env.DB.prepare(
     "SELECT u.id AS userId, u.name, r.seen_at AS seenAt, r.acknowledged_at AS acknowledgedAt FROM alert_receipts r " +
@@ -1112,6 +1167,7 @@ async function declareEmergency(request, env, ctx) {
     "INSERT INTO emergencies (id, company_id, jobsite_id, type, drill, note, declared_by, declared_at, latitude, longitude, alert_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(emergencyId, ctx.companyId, site.id, type, drill ? 1 : 0, note, ctx.userId, now(), latitude, longitude, alertId).run();
   await audit(env.DB, ctx, "emergency.declared", "emergency", emergencyId);
+  if (!drill) await enqueueEvent(env, ctx.companyId, "emergency.declared", { id: emergencyId, jobsiteId: site.id, type });
   return getEmergency(env, ctx, emergencyId, 201);
 }
 
@@ -1210,6 +1266,7 @@ async function closeEmergency(request, env, ctx, emergencyId) {
     });
   }
   await audit(env.DB, ctx, "emergency.closed", "emergency", emergency.id);
+  if (!emergency.drill) await enqueueEvent(env, ctx.companyId, "emergency.closed", { id: emergency.id, jobsiteId: emergency.jobsite_id, workMayResume: Boolean(input.workMayResume) });
   return getEmergency(env, ctx, emergency.id);
 }
 
@@ -1267,7 +1324,7 @@ async function home(url, env, ctx) {
 
 // Safety operations overview: every jobsite in the company at once.
 async function operations(env, ctx) {
-  requireRole(ctx, SUPERVISORS);
+  requireRole(ctx, SUPERVISORS, "reports.view");
   const stamp = now();
   const since = new Date(Date.now() - 16 * 36e5).toISOString();
   const [sites, hazards, onSite, emergencies, overdue, unacked] = await env.DB.batch([
@@ -1334,6 +1391,11 @@ export async function handlePlatform(request, env, url) {
       return json({ hazardCategories: HAZARD_CATEGORIES, severities: SEVERITIES, emergencyTypes: EMERGENCY_TYPES, pushConfigured: Boolean(env.PUSH) });
     }
 
+    // Routes that do not use a signed-in session: the two-step sign-in
+    // step, the public work-zone feed, and the integration API (API keys).
+    const open = await handleCompanyPlatform(request, env, url, null, path, method);
+    if (open) return open;
+
     const ctx = await context(request, env.DB);
     if (path === "/auth/logout" && method === "POST") {
       await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE id = ?").bind(now(), ctx.sessionId).run();
@@ -1397,11 +1459,14 @@ export async function handlePlatform(request, env, url) {
 
     const handled = await handleWorkday(request, env, url, ctx, path, method);
     if (handled) return handled;
+    const more = await handleCompanyPlatform(request, env, url, ctx, path, method);
+    if (more) return more;
 
     return json({ error: "Not found." }, 404);
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);
     console.error("JORDAN API error", path, err?.message);
+    await recordServiceEvent(env, "api.error", false, null, method + " " + path.replace(/[0-9a-f-]{36}/g, ":id") + " " + String(err?.message ?? "").slice(0, 200)).catch(() => {});
     return json({ error: "Something went wrong on the JORDAN service. Try again." }, 500);
   }
 }
