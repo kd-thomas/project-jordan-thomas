@@ -1,0 +1,135 @@
+@import url("/apps/worksite-link/field-theme.css");
+
+html.jordan-preview {
+  color-scheme: dark;
+  --surface: var(--field-bg);
+  --surface-2: var(--field-raised);
+  --border: var(--field-line);
+  --text: var(--field-text);
+  --muted: var(--field-muted);
+  --orange: #f8a149;
+  --green: #83d2a8;
+  --yellow: #ffc276;
+  --red: #ffaaa6;
+  --green-soft: #243d35;
+  --yellow-soft: #41332a;
+  --red-soft: #452d33;
+  background: var(--field-bg);
+}
+
+.jordan-preview body { background: var(--field-bg); color: var(--field-text); overscroll-behavior: contain; }
+.jordan-preview :is(.bottom-nav, .foreman-bottom-nav) { display: none; }
+
+.jordan-preview :is(.app-header, .foreman-header, .incident-header) {
+  min-height: 54px;
+  padding-block: 8px;
+  border-color: var(--field-line);
+  color: var(--field-text);
+  background: var(--field-surface);
+}
+.jordan-preview :is(.app-mark, .foreman-header .brand img, .foreman-brand img, .incident-brand img) {
+  padding: 3px;
+  border: 1px solid #c9d8ee;
+  border-radius: 9px;
+  background: #f8fbff;
+}
+.jordan-preview :is(.app-name, .brand strong, .foreman-brand strong, .incident-brand strong) { color: var(--field-text); }
+.jordan-preview :is(.app-subtitle, .brand span, .foreman-brand span, .incident-brand span) { color: var(--field-muted); }
+
+.jordan-preview :is(.foreman-app, .incident-app, .app-shell, .foreman-reports-shell, .foreman-crew-shell) {
+  background: var(--field-bg);
+  box-shadow: none;
+}
+.jordan-preview :is(.zone-status-card, .crew-zone-card, .confirmation-hero, .crew-alert-hero) {
+  border-color: #3f6383;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #14283b, #244a6c);
+  color: var(--field-text);
+}
+.jordan-preview :is(.metric-card, .incident-card, .incident-summary-card, .crew-response-card, .activity-card,
+  .known-context-card, .report-context-card, .hazard-option, .urgency-option, .crew-info-card,
+  .crew-summary-card, .crew-member, .summary-card, .alert-context-card, .crew-table,
+  .report-history-card, .reports-summary-card, .report-detail-panel, .report-table, .detail-panel,
+  .alert-detail-ack-card, .alert-detail-note-card, .alert-detail-photo-card, .alert-detail-status-card,
+  .confirmation-row, .incident-status-option, .supervisor-action) {
+  border-color: var(--field-line);
+  border-radius: 15px;
+  background: var(--field-surface);
+  color: var(--field-text);
+  box-shadow: none;
+}
+
+.jordan-preview :is(.summary-grid > div, .alert-detail-item, .crew-zone-detail, .incident-meta-grid > div,
+  .detail-item, .report-detail-item, .known-context-item, .zone-detail,
+  .selected-hazard-bar, .crew-note, .note-field textarea, .supervisor-note-field textarea) {
+  border-color: var(--field-line);
+  background: var(--field-raised);
+  color: var(--field-text);
+}
+
+.jordan-preview :is(h1, h2, h3, .crew-member-name, .report-history-title, .status-active) {
+  color: var(--field-text);
+}
+.jordan-preview :is(.page-intro, .reports-page-header, .page-heading, .crew-page-header, .incident-page-header) p {
+  color: var(--field-muted);
+}
+.jordan-preview :is(.section-label, .eyebrow, .incident-eyebrow) { color: var(--field-blue); }
+.jordan-preview :is(.hazard-option:hover, .urgency-option:hover, .report-history-card:hover,
+  .report-row:hover, .supervisor-action:hover, .incident-status-option:hover) {
+  background: #243a52;
+  border-color: #6389ae;
+}
+.jordan-preview :is(.hazard-option, .urgency-option, .supervisor-action, .incident-status-option, .filter-button).selected,
+.jordan-preview :is(.hazard-option, .urgency-option, .supervisor-action, .incident-status-option, .filter-button).active {
+  background: #294765;
+  border-color: var(--field-blue);
+  color: var(--field-text);
+}
+
+.jordan-preview :is(.back-button, .incident-back-button, .report-detail-close, .detail-close, .filter-button, .avatar-button, .profile-button) {
+  border-color: var(--field-line);
+  background: var(--field-raised);
+  color: var(--field-blue);
+}
+.jordan-preview :is(.report-row, .crew-row, .detail-copy-section, .report-detail-section) { border-color: var(--field-line); }
+.jordan-preview :is(.report-history-main, .report-primary-copy, .hazard-option-copy, .urgency-option-copy, .crew-member-copy) strong { color: var(--field-text); }
+.jordan-preview :is(.report-history-main, .report-primary-copy, .hazard-option-copy, .urgency-option-copy, .crew-member-copy) small { color: var(--field-muted); }
+.jordan-preview :is(.report-hazard-button, .save-incident-button, .submit-report-button, .primary-action) { border-radius: 12px; }
+.jordan-preview :is(.report-hazard-button:not([disabled]), .save-incident-button:not([disabled]),
+  .submit-report-button:not([disabled]), .primary-action:not([disabled])) {
+  color: var(--field-ink);
+  background: var(--field-action);
+}
+.jordan-preview :is(.report-hazard-button, .submit-report-button) small { color: inherit; }
+.jordan-preview :is(.empty-state, .crew-row, .crew-alert-message, .crew-alert-context, .crew-alert-context > div,
+  .crew-alert-note, .report-row, .report-row.active-report, .detail-copy-section, .detail-copy-section.response) {
+  background: var(--field-surface);
+  color: var(--field-text);
+  border-color: var(--field-line);
+}
+.jordan-preview :is(.report-prompt, .activity-copy strong, .crew-summary-card strong,
+  .reports-summary-card strong, .metric-card strong, .summary-card strong,
+  .alert-detail-item strong, .confirmation-row strong, .foreman-role-copy strong,
+  .crew-response-card strong, .supervisor-action strong, .crew-alert-context strong,
+  .empty-state strong, .crew-info-card strong, .report-row-heading strong,
+  .crew-person strong, .crew-primary strong, .crew-cell strong:not([class]), .incident-status-option strong) {
+  color: var(--field-text);
+}
+.jordan-preview :is(.detail-copy-section p, .crew-alert-message-label, .crew-alert-note p) { color: var(--field-muted); }
+.jordan-preview .no-active-incident { background: #243d35; border-color: #406558; }
+.jordan-preview .no-active-incident :is(span, strong, p) { color: var(--field-green); }
+.jordan-preview .no-active-icon { color: var(--field-ink); background: var(--field-green); }
+.jordan-preview :is(.crew-alert-main-icon, .acknowledge-icon, .alert-detail-ack-icon, .crew-alert-icon) {
+  color: var(--field-ink);
+  background: var(--field-amber);
+}
+.jordan-preview .acknowledge-alert-button { color: var(--field-ink); background: var(--field-amber); }
+.jordan-preview .acknowledge-alert-button :is(strong, small) { color: inherit; }
+.jordan-preview .report-history-icon.monitoring { color: var(--field-amber); background: #41332a; }
+.jordan-preview :focus-visible { outline: 2px solid var(--field-blue); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .jordan-preview :is(.app-main, .foreman-main, .incident-main):not([hidden]) {
+    animation: field-enter .24s var(--field-ease) backwards;
+  }
+}

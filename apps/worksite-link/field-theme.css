@@ -1,0 +1,21 @@
+:root {
+  color-scheme: dark;
+  --field-bg: #0b1420;
+  --field-surface: #121f2e;
+  --field-raised: #182839;
+  --field-line: #304359;
+  --field-text: #f0f5fc;
+  --field-muted: #adbed2;
+  --field-blue: #8cc4ff;
+  --field-action: #a6d0ff;
+  --field-ink: #091b2e;
+  --field-amber: #ffc276;
+  --field-green: #a2e3bf;
+  --field-red: #ffaaa6;
+  --field-ease: cubic-bezier(.2, .72, .24, 1);
+}
+
+@keyframes field-enter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}

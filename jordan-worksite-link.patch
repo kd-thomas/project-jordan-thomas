@@ -1,0 +1,721 @@
+diff --git a/apps/worksite-link/.assetsignore b/apps/worksite-link/.assetsignore
+new file mode 100644
+index 0000000..21df648
+--- /dev/null
++++ b/apps/worksite-link/.assetsignore
+@@ -0,0 +1 @@
++backend/
+diff --git a/apps/worksite-link/app.js b/apps/worksite-link/app.js
+index 9064803..f4f37f6 100644
+--- a/apps/worksite-link/app.js
++++ b/apps/worksite-link/app.js
+@@ -1,4 +1,18 @@
+-const STORAGE_KEY = "jordan-worksite-link-v1";
++const draftKey = "jordan-worksite-link-v1";
++const editParams = new URLSearchParams(window.location.hash.slice(1));
++const editId = editParams.get("id");
++let editKey = editParams.get("key");
++let worksiteId = null;
++let revision = null;
++let syncArrivalPoint = () => {};
++
++const submitButton = document.querySelector("#save-worksite");
++const heading = document.querySelector(".page-heading h1");
++const shareResult = document.querySelector("#share-result");
++const shareUrl = document.querySelector("#share-url");
++const shareMessage = document.querySelector("#share-message");
++const editUrl = document.querySelector("#edit-url");
++const crewPreviewLink = document.querySelector("#open-crew-view");
+ 
+ const form = document.querySelector("#worksite-form");
+ const saveMessage = document.querySelector("#save-message");
+@@ -28,14 +42,14 @@ const preview = {
+ function formatReportTime(date, time) {
+   if (!date || !time) return "Not set";
+ 
+-  const [year, month, day] = date.split("-").map(Number);
+-  const [hour, minute] = time.split(":").map(Number);
+-  const local = new Date(year, month - 1, day, hour, minute);
++  const value = new Date(date + "T" + time + ":00Z");
++  if (Number.isNaN(value.getTime())) return "Not set";
+ 
+   return new Intl.DateTimeFormat("en-US", {
+     dateStyle: "medium",
+     timeStyle: "short",
+-  }).format(local);
++    timeZone: "UTC",
++  }).format(value);
+ }
+ 
+ function renderWorksite(data) {
+@@ -94,33 +108,101 @@ function fillForm(data) {
+   }
+ }
+ 
+-form.addEventListener("submit", (event) => {
++async function requestWorksite(path, options) {
++  const response = await fetch(path, options);
++  const result = await response.json().catch(() => null);
++  if (!response.ok || !result) {
++    throw new Error(result?.error || "Could not reach the worksite service. Try again.");
++  }
++  return result;
++}
++
++function showLinks() {
++  const crewLink = new URL("crew.html", window.location.href);
++  crewLink.searchParams.set("id", worksiteId);
++  const editorLink = new URL(".", window.location.href);
++  editorLink.hash = new URLSearchParams({ id: worksiteId, key: editKey });
++
++  shareUrl.value = crewLink.href;
++  crewPreviewLink.href = crewLink.href;
++  editUrl.value = editorLink.href;
++  shareResult.hidden = false;
++  heading.textContent = "Update worksite";
++  submitButton.textContent = "Save changes";
++}
++
++function apiPath(id) {
++  return "/api/worksites" + (id ? "/" + encodeURIComponent(id) + "/edit" : "");
++}
++
++form.addEventListener("submit", async (event) => {
+   event.preventDefault();
+ 
+-  if (!form.reportValidity()) return;
++  if (submitButton.disabled || !form.reportValidity()) return;
+ 
+-  const data = readForm();
++  submitButton.disabled = true;
++  saveMessage.textContent = "Saving worksite…";
++  const isUpdate = Boolean(worksiteId);
++  const headers = { "Content-Type": "application/json" };
++  if (isUpdate) headers.Authorization = "Bearer " + editKey;
+ 
+   try {
+-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+-    renderWorksite(data);
+-    saveMessage.textContent = "Worksite saved on this device.";
+-  } catch {
+-    saveMessage.textContent =
+-      "Unable to save. Check browser storage settings.";
++    const saved = await requestWorksite(apiPath(worksiteId), {
++      method: isUpdate ? "PUT" : "POST",
++      headers,
++      body: JSON.stringify({ details: readForm(), revision }),
++    });
++    worksiteId = saved.id;
++    editKey = saved.editKey ?? editKey;
++    revision = saved.revision;
++    renderWorksite(saved.details);
++    showLinks();
++
++    if (!isUpdate) history.replaceState(null, "", editUrl.value);
++    saveMessage.textContent = isUpdate
++      ? "Changes saved. The crew can use the same link."
++      : "Worksite saved. Your crew link is ready to share.";
++  } catch (error) {
++    saveMessage.textContent = error.message;
++  } finally {
++    submitButton.disabled = false;
+   }
+ });
+ 
+-try {
+-  const saved = localStorage.getItem(STORAGE_KEY);
+-  if (saved) {
+-    const data = JSON.parse(saved);
+-    fillForm(data);
+-    renderWorksite(data);
++async function initializeWorksite() {
++  if (editId || editKey) {
++    submitButton.disabled = true;
++    saveMessage.textContent = "Loading worksite…";
++    try {
++      const saved = await requestWorksite(apiPath(editId), {
++        headers: { Authorization: "Bearer " + editKey },
++      });
++      worksiteId = saved.id;
++      revision = saved.revision;
++      fillForm(saved.details);
++      renderWorksite(saved.details);
++      syncArrivalPoint();
++      showLinks();
++      saveMessage.textContent = "";
++      submitButton.disabled = false;
++    } catch (error) {
++      saveMessage.textContent = error.message;
++    }
++    return;
++  }
++
++  try {
++    const draft = localStorage.getItem(draftKey);
++    if (draft) {
++      const details = JSON.parse(draft);
++      fillForm(details);
++      renderWorksite(details);
++      syncArrivalPoint();
++      saveMessage.textContent = "Previous draft loaded. Save to make a crew link.";
++    }
++  } catch {
++    saveMessage.textContent = "Previous draft could not be loaded.";
+   }
+-} catch {
+-  saveMessage.textContent =
+-    "Previous worksite could not be loaded.";
+ }
+ 
+ /* =========================================
+@@ -184,20 +266,14 @@ if (typeof L !== "undefined") {
+     fields.longitude.value = lng.toFixed(6);
+ 
+     updateArrivalMarker(lat, lng);
+-    saveMessage.textContent =
+-      "Arrival point changed. Save to keep your updates.";
++    if (!submitButton.disabled) {
++      saveMessage.textContent = "Arrival point changed. Save to keep your updates.";
++    }
+   }
+ 
+   arrivalMap.on("click", updateFromMap);
+ 
+-  const savedLat = fields.latitude.value;
+-  const savedLng = fields.longitude.value;
+-
+-  if (savedLat !== "" && savedLng !== "") {
+-    updateArrivalMarker(savedLat, savedLng, true);
+-  } else {
+-    arrivalMap.setView([39.5, -98.35], 4);
+-  }
++  arrivalMap.setView([39.5, -98.35], 4);
+ 
+   function updateFromCoordinates() {
+     const lat = fields.latitude.value;
+@@ -208,6 +284,8 @@ if (typeof L !== "undefined") {
+     }
+   }
+ 
++  syncArrivalPoint = updateFromCoordinates;
++
+   fields.latitude.addEventListener(
+     "change", updateFromCoordinates
+   );
+@@ -231,67 +309,20 @@ if (typeof L !== "undefined") {
+   ).open = true;
+ }
+ 
+-/* =====================================
+-   Generate read-only crew arrival links
+-   ===================================== */
+-
+-const shareButton = document.querySelector("#share-worksite");
+-const shareResult = document.querySelector("#share-result");
+-const shareUrl = document.querySelector("#share-url");
+-const shareMessage = document.querySelector("#share-message");
+-const copyButton = document.querySelector("#copy-link");
+-const crewPreviewLink = document.querySelector("#open-crew-view");
+-
+-shareButton.addEventListener("click", () => {
+-  const saved = localStorage.getItem(STORAGE_KEY);
+-
+-  if (!saved) {
+-    shareMessage.textContent =
+-      "Please save a worksite before generating a link.";
+-    return;
+-  }
+-
+-  let data;
+-
+-  try {
+-    data = JSON.parse(saved);
+-  } catch {
+-    shareMessage.textContent =
+-      "Saved worksite could not be read.";
+-    return;
+-  }
+-
+-  const link = new URL("crew.html", window.location.href);
+-  link.search = "";
+-  link.hash = new URLSearchParams(data).toString();
+-
+-  shareUrl.value = link.href;
+-  crewPreviewLink.href = link.href;
+-  shareResult.hidden = false;
+-
+-  shareMessage.textContent =
+-    "Link generated. It contains a snapshot of the saved details.";
+-});
+-
+-copyButton.addEventListener("click", async () => {
+-  try {
+-    await navigator.clipboard.writeText(shareUrl.value);
+-    shareMessage.textContent = "Link copied!";
+-  } catch {
+-    shareUrl.focus();
+-    shareUrl.select();
+-    shareMessage.textContent =
+-      "Select and copy the link manually.";
+-  }
+-});
+-
+-form.addEventListener("input", () => {
+-  shareResult.hidden = true;
+-  shareMessage.textContent = "";
+-});
+-
+-arrivalMapFixNotice();
+-
+-function arrivalMapFixNotice() {
+-  shareMessage.textContent = "";
++for (const [button, field, message] of [
++  ["#copy-link", shareUrl, "Crew link copied."],
++  ["#copy-edit-link", editUrl, "Private edit link copied."],
++]) {
++  document.querySelector(button).addEventListener("click", async () => {
++    try {
++      await navigator.clipboard.writeText(field.value);
++      shareMessage.textContent = message;
++    } catch {
++      field.focus();
++      field.select();
++      shareMessage.textContent = "Select and copy the link manually.";
++    }
++  });
+ }
++
++initializeWorksite();
+diff --git a/apps/worksite-link/backend/.gitignore b/apps/worksite-link/backend/.gitignore
+new file mode 100644
+index 0000000..b75a0fa
+--- /dev/null
++++ b/apps/worksite-link/backend/.gitignore
+@@ -0,0 +1 @@
++.wrangler/
+diff --git a/apps/worksite-link/backend/README.md b/apps/worksite-link/backend/README.md
+new file mode 100644
+index 0000000..1424d24
+--- /dev/null
++++ b/apps/worksite-link/backend/README.md
+@@ -0,0 +1,15 @@
++# Run Worksite Link locally
++
++From this directory, apply the local D1 migration and start Wrangler.
++
++```sh
++npx --yes wrangler@4.169.0 d1 migrations apply jordan-worksite-link-local --local
++npx --yes wrangler@4.169.0 dev
++```
++
++Open http://127.0.0.1:8787 and create a worksite with sample details. Open the
++crew link in a separate browser profile. Use the private edit link to update
++the arrival point or time, then reload the original crew link.
++
++Anyone with a crew link can read its arrival details. Anyone with a private
++edit link can change them. The database ID in this config is for local use.
+diff --git a/apps/worksite-link/backend/migrations/0001_worksites.sql b/apps/worksite-link/backend/migrations/0001_worksites.sql
+new file mode 100644
+index 0000000..a00b236
+--- /dev/null
++++ b/apps/worksite-link/backend/migrations/0001_worksites.sql
+@@ -0,0 +1,6 @@
++CREATE TABLE worksites (
++  id TEXT PRIMARY KEY,
++  edit_key_hash TEXT NOT NULL,
++  details TEXT NOT NULL,
++  revision INTEGER NOT NULL DEFAULT 1
++);
+diff --git a/apps/worksite-link/backend/worker.mjs b/apps/worksite-link/backend/worker.mjs
+new file mode 100644
+index 0000000..de29231
+--- /dev/null
++++ b/apps/worksite-link/backend/worker.mjs
+@@ -0,0 +1,135 @@
++const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
++const fieldLimits = {
++  name: 100,
++  location: 180,
++  instructions: 2000,
++  contact: 120,
++};
++const fields = [
++  ...Object.keys(fieldLimits), "date", "time", "latitude", "longitude",
++];
++
++function json(body, status = 200) {
++  return Response.json(body, {
++    status,
++    headers: { "Cache-Control": "no-store" },
++  });
++}
++
++function error(message, status) {
++  return json({ error: message }, status);
++}
++
++function hex(bytes) {
++  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
++}
++
++async function hashKey(key) {
++  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
++  return hex(new Uint8Array(digest));
++}
++
++function validateDetails(input) {
++  if (!input || typeof input !== "object") return null;
++
++  const details = {};
++  for (const field of fields) {
++    if (typeof input[field] !== "string") return null;
++    details[field] = input[field].trim();
++    if (details[field].length > (fieldLimits[field] ?? 32)) return null;
++  }
++
++  if (!details.name || !details.location) return null;
++  if (!/^\d{4}-\d{2}-\d{2}$/.test(details.date)) return null;
++  const date = new Date(details.date);
++  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== details.date) {
++    return null;
++  }
++  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(details.time)) return null;
++
++  for (const [field, limit] of [["latitude", 90], ["longitude", 180]]) {
++    const value = details[field];
++    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ||
++        !Number.isFinite(Number(value)) || Math.abs(Number(value)) > limit) {
++      return null;
++    }
++  }
++  return details;
++}
++
++async function handleApi(request, db, pathname) {
++  const match = /^\/api\/worksites(?:\/([^/]+)(\/edit)?)?$/.exec(pathname);
++  if (!match) return error("Worksite unavailable.", 404);
++
++  const [, id, edit] = match;
++  if (id && !idPattern.test(id)) return error("Worksite unavailable.", 404);
++
++  if (request.method === "GET" && id && !edit) {
++    const row = await db.prepare("SELECT details FROM worksites WHERE id = ?")
++      .bind(id).first();
++    return row ? json({ details: JSON.parse(row.details) }) : error("Worksite unavailable.", 404);
++  }
++
++  const create = request.method === "POST" && !id;
++  const update = request.method === "PUT" && edit;
++  const readEditor = request.method === "GET" && edit;
++  if (!create && !update && !readEditor) return error("Method unavailable.", 405);
++
++  let keyHash;
++  if (!create) {
++    const key = request.headers.get("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
++    if (!key) return error("Edit link is invalid.", 403);
++    keyHash = await hashKey(key);
++  }
++
++  if (readEditor) {
++    const row = await db.prepare(
++      "SELECT details, revision FROM worksites WHERE id = ? AND edit_key_hash = ?"
++    ).bind(id, keyHash).first();
++    return row ? json({ id, details: JSON.parse(row.details), revision: row.revision })
++      : error("Edit link is invalid.", 403);
++  }
++
++  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
++    return error("Send worksite details as JSON.", 415);
++  }
++  const input = await request.json().catch(() => null);
++  const details = validateDetails(input?.details);
++  if (!details) return error("Check the required details and arrival coordinates.", 400);
++
++  if (create) {
++    const newId = crypto.randomUUID();
++    const editKey = hex(crypto.getRandomValues(new Uint8Array(32)));
++    await db.prepare("INSERT INTO worksites (id, edit_key_hash, details) VALUES (?, ?, ?)")
++      .bind(newId, await hashKey(editKey), JSON.stringify(details)).run();
++    return json({ id: newId, editKey, details, revision: 1 }, 201);
++  }
++
++  if (!Number.isSafeInteger(input.revision) || input.revision < 1) {
++    return error("A worksite revision is required.", 400);
++  }
++
++  const saved = await db.prepare(
++    "UPDATE worksites SET details = ?, revision = revision + 1 " +
++    "WHERE id = ? AND edit_key_hash = ? AND revision = ? RETURNING revision"
++  ).bind(JSON.stringify(details), id, keyHash, input.revision).first();
++  if (saved) return json({ id, details, revision: saved.revision });
++
++  const owned = await db.prepare("SELECT 1 FROM worksites WHERE id = ? AND edit_key_hash = ?")
++    .bind(id, keyHash).first();
++  return owned ? error("Someone already saved an update. Reload the edit link before trying again.", 409)
++    : error("Edit link is invalid.", 403);
++}
++
++export default {
++  async fetch(request, env) {
++    const { pathname } = new URL(request.url);
++    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
++
++    try {
++      return await handleApi(request, env.DB, pathname);
++    } catch {
++      return error("Could not reach the worksite service. Try again.", 500);
++    }
++  },
++};
+diff --git a/apps/worksite-link/backend/wrangler.toml b/apps/worksite-link/backend/wrangler.toml
+new file mode 100644
+index 0000000..22a41c3
+--- /dev/null
++++ b/apps/worksite-link/backend/wrangler.toml
+@@ -0,0 +1,12 @@
++name = "jordan-worksite-link"
++main = "worker.mjs"
++compatibility_date = "2026-11-27"
++
++[assets]
++directory = ".."
++binding = "ASSETS"
++
++[[d1_databases]]
++binding = "DB"
++database_name = "jordan-worksite-link-local"
++database_id = "00000000-0000-4000-8000-000000000001"
+diff --git a/apps/worksite-link/crew.html b/apps/worksite-link/crew.html
+index a6a119e..1a035de 100644
+--- a/apps/worksite-link/crew.html
++++ b/apps/worksite-link/crew.html
+@@ -3,6 +3,8 @@
+ <head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="referrer" content="no-referrer">
++  <meta name="robots" content="noindex">
+   <meta name="theme-color" content="#10233f">
+   <title>JORDAN | Crew Arrival</title>
+   <link rel="stylesheet" href="styles.css">
+@@ -24,7 +26,7 @@
+     <div class="crew-heading">
+       <span class="eyebrow">YOUR WORKSITE DETAILS</span>
+       <h1 id="crew-name">Loading worksite...</h1>
+-      <p>Arrival information provided by your crew lead.</p>
++      <p id="crew-status" role="status">Arrival information provided by your crew lead.</p>
+     </div>
+ 
+     <section id="crew-content" class="panel" hidden>
+diff --git a/apps/worksite-link/crew.js b/apps/worksite-link/crew.js
+index 5e6ada5..c41bea1 100644
+--- a/apps/worksite-link/crew.js
++++ b/apps/worksite-link/crew.js
+@@ -7,20 +7,38 @@ const $ = (selector) => document.querySelector(selector);
+ function formatDate(date, time) {
+   if (!date || !time) return "Not provided";
+ 
+-  const [year, month, day] = date.split("-").map(Number);
+-  const [hour, minute] = time.split(":").map(Number);
+-  const value = new Date(year, month - 1, day, hour, minute);
++  const value = new Date(date + "T" + time + ":00Z");
+ 
+   if (Number.isNaN(value.getTime())) return "Not provided";
+ 
+   return new Intl.DateTimeFormat("en-US", {
+     dateStyle: "full",
+-    timeStyle: "short"
++    timeStyle: "short",
++    timeZone: "UTC",
+   }).format(value);
+ }
+ 
+-function loadWorksite() {
+-  const name = params.get("name");
++async function loadWorksite() {
++  const id = new URLSearchParams(window.location.search).get("id");
++  let details;
++  if (id !== null) {
++    try {
++      const response = await fetch("/api/worksites/" + encodeURIComponent(id));
++      if (!response.ok) throw new Error();
++      ({ details } = await response.json());
++    } catch {
++      $("#crew-name").textContent = "Worksite unavailable";
++      $("#crew-status").textContent = "Check the link or ask your crew lead for arrival details.";
++      return;
++    }
++  } else {
++    details = Object.fromEntries(params);
++    if (details.name) {
++      $("#crew-status").textContent =
++        "This link contains a snapshot. Ask your crew lead to confirm current arrival details.";
++    }
++  }
++  const { name } = details;
+ 
+   if (!name) {
+     $("#crew-name").textContent = "Worksite unavailable";
+@@ -30,21 +48,21 @@ function loadWorksite() {
+   $("#crew-name").textContent = name;
+ 
+   $("#crew-date").textContent = formatDate(
+-    params.get("date"),
+-    params.get("time")
++    details.date,
++    details.time
+   );
+ 
+   $("#crew-location").textContent =
+-    params.get("location") || "Not provided";
++    details.location || "Not provided";
+ 
+   $("#crew-instructions").textContent =
+-    params.get("instructions") || "Contact your crew lead.";
++    details.instructions || "Contact your crew lead.";
+ 
+   $("#crew-contact").textContent =
+-    params.get("contact") || "Not provided";
++    details.contact || "Not provided";
+ 
+-  const lat = params.get("latitude");
+-  const lng = params.get("longitude");
++  const lat = details.latitude;
++  const lng = details.longitude;
+ 
+   if (lat !== null && lng !== null && lat !== "" && lng !== "") {
+     const latitude = Number(lat);
+diff --git a/apps/worksite-link/index.html b/apps/worksite-link/index.html
+index daf6e73..2f4b6f0 100644
+--- a/apps/worksite-link/index.html
++++ b/apps/worksite-link/index.html
+@@ -3,6 +3,8 @@
+ <head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="referrer" content="no-referrer">
++  <meta name="robots" content="noindex">
+   <meta name="theme-color" content="#10233f">
+   <title>JORDAN | Worksite Link</title>
+ 
+@@ -115,20 +117,13 @@
+             <input id="contact" maxlength="120"
+               placeholder="e.g. Crew lead / radio channel">
+ 
+-            <button class="primary-button" type="submit">
++            <button id="save-worksite" class="primary-button" type="submit">
+               Save worksite &rarr;
+             </button>
+             <p id="save-message" class="save-message" role="status"></p>
+             <div class="share-section">
+               <h3>Share with your crew</h3>
+-              <p>Save your worksite first, then generate
+-              a read-only arrival link.</p>
+-
+-              <button id="share-worksite"
+-                class="secondary-button"
+-                type="button">
+-                Generate crew link
+-              </button>
++              <p>Save to get a crew link that stays the same when details change.</p>
+ 
+               <div id="share-result" hidden>
+                 <label for="share-url">Crew arrival link</label>
+@@ -147,6 +142,13 @@
+                   rel="noopener noreferrer">
+                   Preview worker page &#8599;
+                 </a>
++
++                <label for="edit-url">Private edit link</label>
++                <p>Keep this link for yourself. Anyone with it can edit the worksite.</p>
++                <textarea id="edit-url" rows="3" readonly></textarea>
++                <button id="copy-edit-link" class="secondary-button" type="button">
++                  Copy private edit link
++                </button>
+               </div>
+ 
+               <p id="share-message" role="status"></p>
+@@ -202,8 +204,6 @@
+           <div class="notice">
+             <strong>Prototype notice</strong>
+             <p>
+-              Saved worksites stay in this browser on this device.
+-              Sharing across devices is not enabled yet.
+               Always follow employer-approved traffic-control
+               and site-access instructions.
+             </p>
+diff --git a/apps/worksite-link/styles.css b/apps/worksite-link/styles.css
+index 3bb8a7a..e730ea7 100644
+--- a/apps/worksite-link/styles.css
++++ b/apps/worksite-link/styles.css
+@@ -351,12 +351,17 @@ footer {
+   margin-top: 22px;
+ }
+ 
+-#share-url {
++#share-url,
++#edit-url {
+   font-size: 14px;
+   min-height: 95px;
+   overflow-wrap: anywhere;
+ }
+ 
++label[for="edit-url"] {
++  margin-top: 22px;
++}
++
+ .crew-preview-link {
+   display: block;
+   text-align: center;
+diff --git a/jordan.html b/jordan.html
+index 5534dc1..587910d 100644
+--- a/jordan.html
++++ b/jordan.html
+@@ -173,6 +173,21 @@
+     </section>
+ 
+ 
++    <section class="section section-light">
++      <div class="container">
++        <div class="section-heading">
++          <p class="eyebrow">IN DEVELOPMENT</p>
++          <h2>Worksite Link</h2>
++          <p>
++            Give a road crew one link for when to report, where to stage,
++            and how to enter the worksite. A crew lead can update the reporting
++            time, arrival pin, or access instructions and keep the same link.
++            Workers open it in their browser without an account.
++          </p>
++        </div>
++      </div>
++    </section>
++
+     <section class="section day-one-section">
+ 
+       <div class="container split">
+diff --git a/roadmap.html b/roadmap.html
+index 3a42a9c..d5201f8 100644
+--- a/roadmap.html
++++ b/roadmap.html
+@@ -319,11 +319,19 @@
+ 
+             <p>
+ 
+-              Turn the product concept into the first functional version
+-              of JORDAN and prove the core road-worker safety workflow.
++              The current focus is Worksite Link, a browser-based arrival
++              page for road crews. Crew leads can share the reporting time,
++              staging pin, and access instructions in one link.
+ 
+             </p>
+ 
++            <p>
++              The next milestone is testing whether one crew link stays current
++              after a lead changes the reporting time or staging point. The
++              worker reporting and foreman response prototype remains part of
++              the broader JORDAN MVP.
++            </p>
++
+             <ul>
+ 
+               <li>
