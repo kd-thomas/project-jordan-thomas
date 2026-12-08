@@ -1,21 +1,76 @@
+/* JORDAN Road signs theme.
+   The app speaks the language crews already read at highway speed:
+   asphalt ground, reflective sign panels, highway-style type,
+   blue guide signs for information and actions, orange warning
+   diamonds for hazards only. */
+@import url("https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800;900&family=DotGothic16&display=swap");
+
 :root {
   color-scheme: dark;
-  --field-bg: #0b1420;
-  --field-surface: #121f2e;
-  --field-raised: #182839;
-  --field-line: #304359;
-  --field-text: #f0f5fc;
-  --field-muted: #adbed2;
+  --sign-font: "Overpass", "Highway Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sign-led-font: "DotGothic16", ui-monospace, monospace;
+
+  --asphalt: #1d2126;          /* page ground */
+  --asphalt-raised: #2a2f36;   /* inset areas on the ground */
+  --asphalt-line: #5c636d;
+  --lane-yellow: #ffd23f;      /* left edge line, highlights */
+  --lane-white: #ffffff;       /* right edge line, sign borders */
+
+  --guide-blue: #0b56c4;       /* guide signs: information and actions */
+  --guide-blue-hover: #0a48a5;
+  --plate: #ffffff;            /* regulatory plates: forms and lists */
+  --plate-ink: #111418;
+  --plate-muted: #3e4652;      /* 9.6:1 on white */
+
+  --warning: #ff6a13;          /* hazards only */
+  --warning-hover: #f05a00;
+  --warning-ink: #111418;      /* black on orange, as on a work zone sign */
+  --warning-shadow: #7a2c00;
+
+  --led: #ffb21e;              /* changeable message sign */
+  --led-housing: #3a3f46;
+
+  --on-asphalt: #ffffff;
+  --on-asphalt-muted: #c9d2de; /* 10:1 on asphalt */
+  --ok: #8fe3a8;
+  --error: #ff9b8f;
+
+  --sign-radius: 14px;
+  --tap: 56px;
+  --tap-main: 64px;
+  --sign-ease: cubic-bezier(.2, .72, .24, 1);
+
+  /* names used by the older selectors */
+  --field-bg: var(--asphalt);
+  --field-surface: var(--plate);
+  --field-raised: var(--asphalt-raised);
+  --field-line: var(--asphalt-line);
+  --field-text: var(--on-asphalt);
+  --field-muted: var(--on-asphalt-muted);
   --field-blue: #8cc4ff;
-  --field-action: #a6d0ff;
-  --field-ink: #091b2e;
-  --field-amber: #ffc276;
-  --field-green: #a2e3bf;
-  --field-red: #ffaaa6;
-  --field-ease: cubic-bezier(.2, .72, .24, 1);
+  --field-action: var(--guide-blue);
+  --field-ink: var(--plate-ink);
+  --field-amber: var(--warning);
+  --field-green: var(--ok);
+  --field-red: var(--error);
+  --field-ease: var(--sign-ease);
 }
 
 @keyframes field-enter {
-  from { opacity: 0; transform: translateY(9px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Lane edge lines on the asphalt */
+.road-edges::before,
+.road-edges::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  z-index: 0;
+  pointer-events: none;
+}
+.road-edges::before { left: 5px; background: var(--lane-yellow); }
+.road-edges::after { right: 5px; background: var(--lane-white); }

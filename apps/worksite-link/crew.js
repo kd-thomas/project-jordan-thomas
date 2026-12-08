@@ -30,9 +30,14 @@ async function loadWorksite() {
       const response = await fetch("/api/worksites/" + encodeURIComponent(worksiteId));
       if (!response.ok) throw new Error();
       ({ details } = await response.json());
+      const loadedAt = new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date());
+      $("#crew-status").textContent =
+        "Live link. Loaded at " + loadedAt + ". Reload to check for changes.";
+      $("#crew-status").dataset.state = "live";
     } catch {
       $("#crew-name").textContent = "Worksite unavailable";
       $("#crew-status").textContent = "Check the link or ask your crew lead for arrival details.";
+      $("#crew-status").dataset.state = "error";
       return;
     }
   } else {
@@ -40,6 +45,7 @@ async function loadWorksite() {
     if (details.name) {
       $("#crew-status").textContent =
         "This link contains a snapshot. Ask your crew lead to confirm current arrival details.";
+      $("#crew-status").dataset.state = "snapshot";
     }
   }
   const { name } = details;
