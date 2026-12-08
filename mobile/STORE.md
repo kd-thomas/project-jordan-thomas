@@ -16,7 +16,7 @@ them, and run an emergency roll call. Admins add their crew with a join code or
 QR code.
 
 JORDAN is a Project Jordan Thomas tool. Every road worker deserves to make it home.
-[KAY: add a line about Jordan here only if you want it in the store listing.]
+[SETUP: optional line about Jordan for the store listing.]
 
 JORDAN supports traffic control plans, barriers, flaggers and emergency
 procedures. It does not replace them, does not detect vehicles, and cannot

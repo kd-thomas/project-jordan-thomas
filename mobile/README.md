@@ -46,7 +46,7 @@ node --test 'test/*.test.mjs'   # 26 API tests
    Map tiles: OpenStreetMap's free tiles are not meant for production app
    traffic. Pick a tile provider (for example MapTiler or Stadia Maps) and swap
    the tile URL in `apps/jordan/app.js` and `apps/worksite-link/app.js`.
-2. **Legal pages.** Fill every `[KAY: ...]` blank in `apps/jordan/privacy.html`,
+2. **Legal pages.** Fill every `[SETUP: ...]` blank in `apps/jordan/privacy.html`,
    `terms.html` and `support.html` (organization name, contact email, retention
    period, governing law), and have a lawyer review them.
 3. **Apple.** Enroll in the Apple Developer Program as an organization (needs a

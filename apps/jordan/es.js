@@ -1336,4 +1336,5 @@ export const es = {
  "foreman": "capataz",
  "admin": "administrador",
  "Link people to a contractor from People, so everyone can see which company each person works for.": "Vincule personas a un contratista desde Personas, para que todos vean para qué empresa trabaja cada uno.",
+ "Incidents per 200,000 hours": "Incidentes por cada 200,000 horas",
 };

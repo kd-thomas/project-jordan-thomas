@@ -1161,7 +1161,8 @@ async function createIncident(request, env, ctx) {
     kind: "incident.reported", title: INCIDENT_TYPES[type] + " reported at " + site.name, body: "Open JORDAN to start the investigation.", link: "/incidents/" + incidentId,
   }, ctx.userId);
   await audit(env.DB, ctx, "incident.reported", "incident", incidentId);
-  await enqueueEvent(env, ctx.companyId, "incident.reported", { id: incidentId, jobsiteId: site.id, type });
+  // Restricted records (always injuries) never leave JORDAN through webhooks.
+  if (!(type === "injury" || input.restricted === true)) await enqueueEvent(env, ctx.companyId, "incident.reported", { id: incidentId, jobsiteId: site.id, type });
   return getIncident(env, ctx, incidentId, 201);
 }
 

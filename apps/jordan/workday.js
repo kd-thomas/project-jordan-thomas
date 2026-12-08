@@ -879,7 +879,7 @@ async function insightsScreen(params) {
     h("div", { class: "stats", style: "margin-top:10px" },
       stat(pct(a.checklists.completionRate), t("Shifts with pre-shift check")), stat(a.checklists.failed + "/" + a.checklists.runs, t("Checklists failed")),
       stat(pct(a.training.completionRate), t("Training done"))),
-    ...section(t("Exposure"), hint(t(a.exposure.note)), h("div", { class: "stats" }, stat(a.exposure.hoursOnSite, t("Checked-in hours")), stat(a.exposure.hazardsPer1000Hours ?? "–", t("Reports per 1,000 hours")), stat(a.incidents.byType.length, t("Incident types")))),
+    ...section(t("Exposure"), hint(t(a.exposure.note)), h("div", { class: "stats" }, stat(a.exposure.hoursOnSite, t("Checked-in hours")), stat(a.exposure.hazardsPer1000Hours ?? "–", t("Reports per 1,000 hours")), stat(a.exposure.incidentsPer200kHours ?? "–", t("Incidents per 200,000 hours")), stat(a.incidents.byType.length, t("Incident types")))),
     a.dataCompleteness ? section(t("How complete the reports are"), h("div", { class: "stats" },
       stat(pct(a.dataCompleteness.withLocation), t("With location")), stat(pct(a.dataCompleteness.withSpecificCategory), t("Specific category")), stat(pct(a.dataCompleteness.withDetailedNote), t("Detailed description")))) : null,
     ...section(t("Export"), exports, hint(t("CSV files open in Excel, Numbers and Google Sheets. Use your browser's print to save any screen as PDF.")))));

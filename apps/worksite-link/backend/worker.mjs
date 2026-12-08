@@ -306,7 +306,7 @@ export default {
 };
 
 // App links: let iOS and Android open JORDAN links in the app. Both need
-// values from Kay's developer accounts, set as Worker variables.
+// values from the Apple and Google developer accounts, set as Worker variables.
 function appLinks(pathname, env) {
   if (pathname === "/.well-known/apple-app-site-association" && env.APPLE_TEAM_ID) {
     return Response.json({
