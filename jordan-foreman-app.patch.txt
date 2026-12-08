@@ -1,0 +1,499 @@
+diff --git a/apps/worksite-link/app.js b/apps/worksite-link/app.js
+index 85192a4..b075a7a 100644
+--- a/apps/worksite-link/app.js
++++ b/apps/worksite-link/app.js
+@@ -175,7 +175,7 @@ reportsPanel.addEventListener("toggle", () => {
+   if (reportsPanel.open) loadHazardReports();
+ });
+ 
+-function showLinks() {
++function showLinks(worksiteName) {
+   const crewLink = new URL("crew.html", window.location.href);
+   crewLink.searchParams.set("id", worksiteId);
+   const editorLink = new URL(".", window.location.href);
+@@ -191,6 +191,13 @@ function showLinks() {
+     reportsPanel.hidden = false;
+     loadHazardReports();
+   }
++  if (window.parent !== window) {
++    window.parent.postMessage({
++      type: "jordan-worksite-saved",
++      editUrl: editorLink.href,
++      name: worksiteName,
++    }, window.location.origin);
++  }
+ }
+ 
+ function apiPath(id) {
+@@ -218,9 +225,13 @@ form.addEventListener("submit", async (event) => {
+     editKey = saved.editKey ?? editKey;
+     revision = saved.revision;
+     renderWorksite(saved.details);
+-    showLinks();
++    showLinks(saved.details.name);
+ 
+-    if (!isUpdate) history.replaceState(null, "", editUrl.value);
++    if (!isUpdate) {
++      const current = new URL(window.location.href);
++      current.hash = new URL(editUrl.value).hash;
++      history.replaceState(null, "", current);
++    }
+     saveMessage.textContent = isUpdate
+       ? "Changes saved. The crew can use the same link."
+       : "Worksite saved. Your crew link is ready to share.";
+@@ -244,7 +255,8 @@ async function initializeWorksite() {
+       fillForm(saved.details);
+       renderWorksite(saved.details);
+       syncArrivalPoint();
+-      showLinks();
++      showLinks(saved.details.name);
++      if (window.parent !== window) reportsPanel.open = true;
+       saveMessage.textContent = "";
+       submitButton.disabled = false;
+     } catch (error) {
+diff --git a/apps/worksite-link/backend/README.md b/apps/worksite-link/backend/README.md
+index 40102e6..37e87b8 100644
+--- a/apps/worksite-link/backend/README.md
++++ b/apps/worksite-link/backend/README.md
+@@ -15,8 +15,9 @@ browser, while Worksite Link stores arrival details in local D1.
+ To test a shared arrival link, sign in as Foreman, open Worksite Link,
+ and create a sample worksite. Open the crew link in a second browser
+ profile. Use the private edit link to update the arrival point or time,
+-then reload the original crew link. The standalone editor is at
+-http://127.0.0.1:8787/worksite/.
++then reload the original crew link. The private edit link opens inside
++the phone preview. Saved worksites are available from Foreman → Worksite
++Link in the browser that opened or created them.
+ 
+ To test hazard reporting, open a saved crew link and select **Report a
+ hazard**. Submit a report, then return to the private worksite editor and
+diff --git a/apps/worksite-link/backend/worker.mjs b/apps/worksite-link/backend/worker.mjs
+index f467a8d..a1a720f 100644
+--- a/apps/worksite-link/backend/worker.mjs
++++ b/apps/worksite-link/backend/worker.mjs
+@@ -183,11 +183,14 @@ async function handleApi(request, db, pathname) {
+ const worksiteDirectory = "/apps/worksite-link";
+ const worksiteFiles = new Set(["app.js", "styles.css", "crew.js", "crew.html"]);
+ 
+-function assetPath(pathname) {
++function assetPath(pathname, searchParams) {
+   if (pathname === "/" || pathname === "/index.html") {
+     return worksiteDirectory + "/preview.html";
+   }
+-  if (pathname === "/worksite/") return worksiteDirectory + "/index.html";
++  if (pathname === "/worksite/") {
++    const page = searchParams.get("panel") === "editor" ? "index.html" : "preview.html";
++    return worksiteDirectory + "/" + page;
++  }
+   if (pathname === "/crew" || pathname === "/crew.html") {
+     return worksiteDirectory + "/crew.html";
+   }
+@@ -209,7 +212,7 @@ export default {
+       return Response.redirect(url, 307);
+     }
+     if (!pathname.startsWith("/api/")) {
+-      url.pathname = assetPath(pathname);
++      url.pathname = assetPath(pathname, url.searchParams);
+       return env.ASSETS.fetch(new Request(url, request));
+     }
+ 
+diff --git a/apps/worksite-link/preview.css b/apps/worksite-link/preview.css
+index 1a817a9..3371ea3 100644
+--- a/apps/worksite-link/preview.css
++++ b/apps/worksite-link/preview.css
+@@ -173,6 +173,12 @@ form input { min-width: 0; width: 100%; border: 1px solid #bbcce0; border-radius
+ .overview-hero p { color: #e0ecff; font-size: 14px; }
+ #tools-title { font-size: 17px; margin: 0 0 10px; }
+ .example-button { margin-top: 14px; }
++.worksite-create { width: 100%; margin-bottom: 14px; }
++.worksite-empty { color: var(--muted); font-size: 14px; }
++.worksite-open-link { margin-top: 18px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; }
++.worksite-open-link summary { color: var(--blue); cursor: pointer; font-size: 14px; font-weight: 750; }
++.worksite-open-link form { margin-top: 12px; }
++.tool-card strong { overflow-wrap: anywhere; }
+ .feature-screen { min-height: 0; display: flex; flex-direction: column; }
+ .feature-header { justify-content: flex-start; min-height: 49px; padding: 0 13px; border-bottom: 1px solid var(--line); background: #f8fbff; }
+ .feature-header h1 { font-size: 17px; line-height: 1.15; letter-spacing: -.02em; margin-left: auto; }
+diff --git a/apps/worksite-link/preview.html b/apps/worksite-link/preview.html
+index c364a24..8376f38 100644
+--- a/apps/worksite-link/preview.html
++++ b/apps/worksite-link/preview.html
+@@ -101,6 +101,28 @@
+           <div class="tool-list" id="tools" aria-labelledby="tools-title"></div>
+         </section>
+ 
++        <section id="worksites" class="screen inner-screen" hidden>
++          <header class="screen-header">
++            <button type="button" class="text-button" id="worksites-back">Back to overview</button>
++          </header>
++          <div class="screen-heading">
++            <h1 tabindex="-1">Worksites</h1>
++            <p>Open a saved worksite to see arrival details and hazard reports.</p>
++          </div>
++          <button type="button" class="primary-button worksite-create" id="new-worksite">New worksite</button>
++          <p id="saved-worksites-empty" class="worksite-empty">No worksites saved in this browser yet.</p>
++          <div class="tool-list" id="saved-worksites"></div>
++          <details class="worksite-open-link">
++            <summary>Open a private edit link</summary>
++            <form id="worksite-link-form">
++              <label for="worksite-edit-url">Private edit link</label>
++              <input id="worksite-edit-url" type="url" required>
++              <p id="worksite-link-error" class="form-error" role="alert" hidden></p>
++              <button type="submit" class="primary-button">Open worksite</button>
++            </form>
++          </details>
++        </section>
++
+         <section id="arrival" class="screen inner-screen" hidden>
+           <header class="screen-header">
+             <button type="button" class="text-button" id="arrival-back">Back to overview</button>
+@@ -123,7 +145,6 @@
+           <header class="feature-header">
+             <button type="button" class="text-button" id="feature-back">Overview</button>
+             <h1 id="feature-title" tabindex="-1"></h1>
+-            <button type="button" class="text-button" id="new-worksite" hidden>New worksite</button>
+           </header>
+           <iframe id="feature-frame" title="JORDAN tool"></iframe>
+         </section>
+diff --git a/apps/worksite-link/preview.js b/apps/worksite-link/preview.js
+index daeae22..18faecd 100644
+--- a/apps/worksite-link/preview.js
++++ b/apps/worksite-link/preview.js
+@@ -16,22 +16,27 @@ const roles = {
+     title: "Foreman overview",
+     description: "Set up the worksite and track your crew’s safety reports.",
+     tools: [
+-      ["Worksite Link", "Set up or update arrival instructions", "arrival", "/worksite/"],
++      ["Worksite Link", "Saved worksites, arrival details, and hazard reports", "arrival", "worksites"],
+       ["Foreman dashboard", "Review active incidents and record a response", "foreman", "/prototype/foreman.html"],
+-      ["Safety reports", "Filter reports and open incident details", "reports", "/prototype/foreman-reports.html"],
++      ["Safety reports demo", "Try report filters and incident details", "reports", "/prototype/foreman-reports.html"],
+       ["Crew status", "View the roster, alerts, and acknowledgements", "crew", "/prototype/foreman-crew.html"],
+     ],
+   },
+ };
+ const demoPassword = "JordanDemo26";
+ const roleStorageKey = "jordan-preview-role";
+-const editorStorageKey = "jordan-preview-editor";
++const legacyEditorStorageKey = "jordan-preview-editor";
++const worksitesStorageKey = "jordan-preview-worksites";
++const worksiteIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
++const editKeyPattern = /^[a-f0-9]{64}$/;
+ const screens = [...document.querySelectorAll(".phone-content > section")];
+ const get = (id) => document.getElementById(id);
+ const frame = get("feature-frame");
+ let role = sessionStorage.getItem(roleStorageKey);
+ let selectedRole;
+-let featurePath;
++let featureReturnScreen = "overview";
++let pendingEditor;
++let savedWorksites = readSavedWorksites();
+ 
+ function show(screenId, focus = true) {
+   for (const screen of screens) {
+@@ -63,18 +68,13 @@ function configureEmbeddedPage() {
+   const doc = frame.contentDocument;
+ 
+   if (location.pathname.startsWith("/worksite/")) {
+-    const style = doc.createElement("style");
+-    style.textContent =
+-      ".app-header { padding: 13px 15px; } .app-main, .crew-main { padding: 22px 15px; }" +
+-      ".app-shell > main { padding: 22px 15px; } .version, .app-shell > footer { display: none; }";
+-    doc.head.append(style);
++    doc.body.classList.add("app-embedded");
+ 
+     const crewPreview = doc.getElementById("open-crew-view");
+     crewPreview?.addEventListener("click", (event) => {
+       event.preventDefault();
+-      rememberEditor();
+       const url = new URL(crewPreview.href);
+-      openFeature("Crew arrival preview", url.pathname + url.search);
++      openFeature("Crew arrival preview", url.pathname + url.search, "worksites");
+     });
+   }
+ 
+@@ -90,30 +90,117 @@ function configureEmbeddedPage() {
+   }
+ }
+ 
+-function openFeature(title, path) {
+-  featurePath = path;
++function openFeature(title, path, returnScreen = "overview") {
++  featureReturnScreen = returnScreen;
+   get("feature-title").textContent = title;
++  get("feature-back").textContent = returnScreen === "worksites" ? "Worksites" : "Overview";
+   frame.title = title;
+-  get("new-worksite").hidden = role !== "foreman" || path.split("#")[0] !== "/worksite/";
+   frame.src = path;
+   show("feature");
+ }
+ 
+-function rememberEditor() {
+-  if (!featurePath?.startsWith("/worksite/") || role !== "foreman") return;
++function closeFeature() {
++  frame.removeAttribute("src");
++  if (featureReturnScreen === "worksites") {
++    if (parseEditorLink(window.location.href)) {
++      history.replaceState(null, "", window.location.pathname + window.location.search);
++    }
++    renderWorksites();
++    return;
++  }
++  show(featureReturnScreen);
++}
+ 
+-  const location = frame.contentWindow.location;
+-  const editor = new URLSearchParams(location.hash.slice(1));
+-  if (location.pathname === "/worksite/" && editor.has("id") && editor.has("key")) {
+-    sessionStorage.setItem(editorStorageKey, "/worksite/" + location.hash);
++function parseEditorLink(value) {
++  if (!value || typeof value !== "string") return null;
++
++  let url;
++  try {
++    url = new URL(value, window.location.origin);
++  } catch {
++    return null;
++  }
++  if (url.origin !== window.location.origin ||
++      !["/", "/index.html", "/worksite", "/worksite/"].includes(url.pathname)) return null;
++
++  const params = new URLSearchParams(url.hash.slice(1));
++  const id = params.get("id");
++  const key = params.get("key");
++  return id && key && worksiteIdPattern.test(id) && editKeyPattern.test(key) ? { id, key } : null;
++}
++
++function editorPath(editor) {
++  const query = "/worksite/?panel=editor";
++  return editor ? query + "#" + new URLSearchParams(editor) : query;
++}
++
++function readSavedWorksites() {
++  try {
++    const saved = JSON.parse(localStorage.getItem(worksitesStorageKey) || "[]");
++    return Array.isArray(saved)
++      ? saved.filter((item) => typeof item?.name === "string" && parseEditorLink(item.editUrl))
++      : [];
++  } catch {
++    return [];
+   }
+ }
+ 
+-function closeFeature() {
+-  rememberEditor();
+-  featurePath = undefined;
+-  frame.removeAttribute("src");
+-  show("overview");
++function saveWorksiteLink(editUrl, name) {
++  const editor = parseEditorLink(editUrl);
++  if (!editor) return;
++  savedWorksites = [
++    { editUrl, name },
++    ...savedWorksites.filter((item) => parseEditorLink(item.editUrl).id !== editor.id),
++  ];
++  try {
++    localStorage.setItem(worksitesStorageKey, JSON.stringify(savedWorksites));
++  } catch {
++    // The list can still be used for the remainder of this preview session.
++  }
++}
++
++function openWorksite(editor) {
++  openFeature(editor ? "Worksite Link" : "New worksite", editorPath(editor), "worksites");
++}
++
++function createToolCard(label, detail, icon) {
++  const button = document.createElement("button");
++  button.className = "tool-card";
++  button.type = "button";
++  const symbol = document.createElement("span");
++  symbol.className = "icon icon-" + icon;
++  symbol.setAttribute("aria-hidden", "true");
++  const copy = document.createElement("span");
++  const title = document.createElement("strong");
++  const description = document.createElement("small");
++  title.textContent = label;
++  description.textContent = detail;
++  copy.append(title, description);
++  const chevron = document.createElement("span");
++  chevron.className = "chevron";
++  chevron.setAttribute("aria-hidden", "true");
++  button.append(symbol, copy, chevron);
++  return button;
++}
++
++function renderWorksites() {
++  const legacyLink = sessionStorage.getItem(legacyEditorStorageKey);
++  const legacyEditor = parseEditorLink(legacyLink);
++  if (legacyEditor && !savedWorksites.some((item) => parseEditorLink(item.editUrl).id === legacyEditor.id)) {
++    saveWorksiteLink(legacyLink, "Saved worksite");
++  }
++
++  const list = get("saved-worksites");
++  list.replaceChildren();
++  get("saved-worksites-empty").hidden = savedWorksites.length > 0;
++  for (const { editUrl, name } of savedWorksites) {
++    const item = createToolCard(name, "Arrival details and hazard reports", "arrival");
++    item.addEventListener("click", () => openWorksite(parseEditorLink(editUrl)));
++    list.append(item);
++  }
++
++  get("worksite-link-error").hidden = true;
++  show("worksites");
+ }
+ 
+ function renderOverview(focus = true) {
+@@ -125,30 +212,16 @@ function renderOverview(focus = true) {
+   tools.replaceChildren();
+ 
+   for (const [label, detail, icon, path] of config.tools) {
+-    const button = document.createElement("button");
+-    button.className = "tool-card";
+-    button.type = "button";
+-    const symbol = document.createElement("span");
+-    symbol.className = "icon icon-" + icon;
+-    symbol.setAttribute("aria-hidden", "true");
+-    const copy = document.createElement("span");
+-    const title = document.createElement("strong");
+-    const description = document.createElement("small");
+-    title.textContent = label;
+-    description.textContent = detail;
+-    copy.append(title, description);
+-    const chevron = document.createElement("span");
+-    chevron.className = "chevron";
+-    chevron.setAttribute("aria-hidden", "true");
+-    button.append(symbol, copy, chevron);
++    const button = createToolCard(label, detail, icon);
+     button.addEventListener("click", () => {
+       if (path === "arrival") {
+         get("arrival-error").hidden = true;
+         show("arrival");
+-        return;
++      } else if (path === "worksites") {
++        renderWorksites();
++      } else {
++        openFeature(label, path);
+       }
+-      const savedEditor = path === "/worksite/" ? sessionStorage.getItem(editorStorageKey) : null;
+-      openFeature(label, savedEditor || path);
+     });
+     tools.append(button);
+   }
+@@ -178,11 +251,19 @@ get("login-form").addEventListener("submit", (event) => {
+   role = selectedRole;
+   sessionStorage.setItem(roleStorageKey, role);
+   get("login-form").reset();
+-  renderOverview();
++  if (role === "foreman" && pendingEditor) {
++    renderOverview(false);
++    openWorksite(pendingEditor);
++    pendingEditor = undefined;
++  } else if (role === "foreman" && window.location.pathname === "/worksite/") {
++    renderOverview(false);
++    renderWorksites();
++  } else {
++    renderOverview();
++  }
+ });
+ get("sign-out").addEventListener("click", () => {
+   sessionStorage.removeItem(roleStorageKey);
+-  sessionStorage.removeItem(editorStorageKey);
+   role = undefined;
+   get("arrival-form").reset();
+   show("welcome");
+@@ -217,25 +298,56 @@ get("example-arrival").addEventListener("click", () => {
+   openFeature("Arrival brief", "/worksite/crew.html#" + details);
+ });
+ get("feature-back").addEventListener("click", closeFeature);
+-get("new-worksite").addEventListener("click", () => {
+-  sessionStorage.removeItem(editorStorageKey);
+-  openFeature("Worksite Link", "/worksite/");
++get("new-worksite").addEventListener("click", () => openWorksite());
++get("worksites-back").addEventListener("click", () => show("overview"));
++get("worksite-link-form").addEventListener("submit", (event) => {
++  event.preventDefault();
++  const editor = parseEditorLink(get("worksite-edit-url").value.trim());
++  if (editor) {
++    get("worksite-link-form").reset();
++    openWorksite(editor);
++    return;
++  }
++
++  get("worksite-link-error").textContent = "Paste the private edit link for a worksite from this preview.";
++  get("worksite-link-error").hidden = false;
++});
++
++window.addEventListener("message", (event) => {
++  if (event.origin !== window.location.origin || event.source !== frame.contentWindow ||
++      role !== "foreman" || event.data?.type !== "jordan-worksite-saved" ||
++      typeof event.data.name !== "string") return;
++  saveWorksiteLink(event.data.editUrl, event.data.name);
+ });
++
++window.addEventListener("storage", (event) => {
++  if (event.key !== worksitesStorageKey) return;
++  savedWorksites = readSavedWorksites();
++  if (!get("worksites").hidden) renderWorksites();
++});
++
+ frame.addEventListener("load", configureEmbeddedPage);
+ 
+ get("device-time").textContent = new Intl.DateTimeFormat(undefined, {
+   hour: "numeric", minute: "2-digit", hour12: false,
+ }).format(new Date());
+ 
+-// The editor previously lived at the preview root. Keep existing private links usable.
+-function openLegacyEditor() {
+-  const params = new URLSearchParams(window.location.hash.slice(1));
+-  if (params.has("id") && params.has("key")) {
+-    window.location.replace("/worksite/" + window.location.hash);
+-    return true;
++function openRequestedWorksite() {
++  const editor = parseEditorLink(window.location.href);
++  if (!editor) return false;
++
++  if (role === "foreman") {
++    renderOverview(false);
++    openWorksite(editor);
++  } else {
++    pendingEditor = editor;
++    selectRole("foreman");
+   }
+-  return false;
++  return true;
+ }
+ 
+-window.addEventListener("hashchange", openLegacyEditor);
+-if (!openLegacyEditor() && Object.hasOwn(roles, role)) renderOverview(false);
++window.addEventListener("hashchange", openRequestedWorksite);
++if (!openRequestedWorksite() && Object.hasOwn(roles, role)) {
++  renderOverview(false);
++  if (role === "foreman" && window.location.pathname === "/worksite/") renderWorksites();
++}
+diff --git a/apps/worksite-link/styles.css b/apps/worksite-link/styles.css
+index c6e8bb2..770c6c3 100644
+--- a/apps/worksite-link/styles.css
++++ b/apps/worksite-link/styles.css
+@@ -514,6 +514,21 @@ label[for="edit-url"] {
+   white-space: pre-wrap;
+ }
+ 
++.app-embedded .app-header,
++.app-embedded .preview-column,
++.app-embedded .app-shell > footer {
++  display: none;
++}
++
++.app-embedded .app-shell > main,
++.app-embedded .crew-main {
++  padding: 22px 15px;
++}
++
++.app-embedded .content-grid {
++  grid-template-columns: minmax(0, 1fr);
++}
++
+ @media (max-width: 600px) {
+   .crew-main {
+     padding: 30px 16px 50px;

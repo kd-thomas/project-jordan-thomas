@@ -1,0 +1,243 @@
+diff --git a/apps/worksite-link/app.js b/apps/worksite-link/app.js
+index b075a7a..3a55eaa 100644
+--- a/apps/worksite-link/app.js
++++ b/apps/worksite-link/app.js
+@@ -18,6 +18,15 @@ const reportsRefresh = document.querySelector("#refresh-hazard-reports");
+ const reportsMessage = document.querySelector("#hazard-reports-message");
+ const reportsCount = document.querySelector("#hazard-report-count");
+ const reportsList = document.querySelector("#hazard-report-list");
++const worksiteEditor = document.querySelector("#worksite-editor");
++const hazardDetail = document.querySelector("#hazard-detail");
++const hazardDetailTitle = document.querySelector("#hazard-detail-title");
++const hazardDetailWorksite = document.querySelector("#hazard-detail-worksite");
++const hazardDetailUrgency = document.querySelector("#hazard-detail-urgency");
++const hazardDetailTime = document.querySelector("#hazard-detail-time");
++const hazardDetailNote = document.querySelector("#hazard-detail-note");
++let lastReportButton;
++let reportListScroll = 0;
+ const reportDateFormat = new Intl.DateTimeFormat(undefined, {
+   dateStyle: "medium",
+   timeStyle: "short",
+@@ -126,28 +135,62 @@ async function requestWorksite(path, options) {
+   return result;
+ }
+ 
++function setReportUrgency(element, urgency) {
++  const isActive = urgency === "active";
++  element.classList.toggle("report-urgency-active", isActive);
++  element.textContent = isActive ? "Happening now" : "Documented";
++}
++
++function setReportTime(element, timestamp) {
++  element.dateTime = timestamp;
++  element.textContent = reportDateFormat.format(new Date(timestamp));
++}
++
++function openHazardDetail(report, trigger) {
++  lastReportButton = trigger;
++  reportListScroll = window.scrollY;
++  hazardDetailTitle.textContent = report.category;
++  hazardDetailWorksite.textContent = preview.name.textContent;
++  setReportUrgency(hazardDetailUrgency, report.urgency);
++  setReportTime(hazardDetailTime, report.createdAt);
++  hazardDetailNote.textContent = report.note || "No notes provided.";
++  worksiteEditor.hidden = true;
++  hazardDetail.hidden = false;
++  hazardDetailTitle.focus({ preventScroll: true });
++  window.scrollTo(0, 0);
++}
++
++document.querySelector("#back-to-hazard-reports").addEventListener("click", () => {
++  hazardDetail.hidden = true;
++  worksiteEditor.hidden = false;
++  window.scrollTo(0, reportListScroll);
++  (lastReportButton?.isConnected ? lastReportButton : reportsRefresh).focus({ preventScroll: true });
++});
++
+ function renderHazardReports(reports) {
+   reportsCount.textContent = String(reports.length);
+   reportsList.replaceChildren();
+   for (const report of reports) {
+     const row = document.createElement("li");
++    const button = document.createElement("button");
++    const summary = document.createElement("span");
+     const category = document.createElement("strong");
+     const time = document.createElement("time");
+     const urgency = document.createElement("span");
++    const chevron = document.createElement("span");
++    button.type = "button";
++    button.className = "hazard-report-button";
++    summary.className = "hazard-report-summary";
+     category.textContent = report.category;
+-    time.dateTime = report.createdAt;
+-    time.textContent = reportDateFormat.format(new Date(report.createdAt));
+     urgency.className = "report-urgency";
+-    const isActive = report.urgency === "active";
+-    urgency.classList.toggle("report-urgency-active", isActive);
+-    urgency.textContent = isActive ? "Happening now" : "Documented";
+-    row.append(category, urgency, time);
+-
+-    if (report.note) {
+-      const note = document.createElement("p");
+-      note.textContent = report.note;
+-      row.append(note);
+-    }
++    setReportUrgency(urgency, report.urgency);
++    setReportTime(time, report.createdAt);
++    chevron.className = "hazard-report-chevron";
++    chevron.setAttribute("aria-hidden", "true");
++    button.addEventListener("click", () => openHazardDetail(report, button));
++    summary.append(category, urgency, time);
++    button.append(summary, chevron);
++    row.append(button);
+     reportsList.append(row);
+   }
+   reportsMessage.textContent = reports.length ? "" : "No hazard reports for this worksite yet.";
+diff --git a/apps/worksite-link/index.html b/apps/worksite-link/index.html
+index e270262..906113e 100644
+--- a/apps/worksite-link/index.html
++++ b/apps/worksite-link/index.html
+@@ -32,7 +32,7 @@
+       <span class="version">FIELD TOOLS / BETA</span>
+     </header>
+ 
+-    <main>
++    <main id="worksite-editor">
+       <div class="page-heading">
+         <span class="eyebrow">WORKSITE MANAGEMENT</span>
+         <h1>Create a worksite</h1>
+@@ -221,6 +221,30 @@
+       </div>
+     </main>
+ 
++    <main id="hazard-detail" hidden>
++      <button type="button" id="back-to-hazard-reports" class="hazard-detail-back">Back to hazard reports</button>
++      <div class="page-heading">
++        <h1 id="hazard-detail-title" tabindex="-1"></h1>
++        <p id="hazard-detail-worksite"></p>
++      </div>
++      <section class="panel hazard-detail-card" aria-label="Report details">
++        <dl>
++          <div>
++            <dt>Urgency</dt>
++            <dd><span id="hazard-detail-urgency" class="report-urgency"></span></dd>
++          </div>
++          <div>
++            <dt>Submitted</dt>
++            <dd><time id="hazard-detail-time"></time></dd>
++          </div>
++          <div>
++            <dt>Report notes</dt>
++            <dd id="hazard-detail-note"></dd>
++          </div>
++        </dl>
++      </section>
++    </main>
++
+     <footer>
+       JORDAN &bull; Jobsite Oncoming Risk Detection &amp; Alert Network
+     </footer>
+diff --git a/apps/worksite-link/styles.css b/apps/worksite-link/styles.css
+index 770c6c3..57e4076 100644
+--- a/apps/worksite-link/styles.css
++++ b/apps/worksite-link/styles.css
+@@ -485,19 +485,14 @@ label[for="edit-url"] {
+ }
+ 
+ .hazard-report-list li {
+-  display: flex;
+-  flex-wrap: wrap;
+-  align-items: center;
+-  gap: 6px 10px;
+   border-top: 1px solid #e0e8f2;
+-  padding: 12px 0;
+ }
+ 
+ .hazard-report-list li:first-child {
+   margin-top: 12px;
+ }
+ 
+-.hazard-report-list .report-urgency-active {
++.report-urgency-active {
+   background: #fff0e2;
+   color: #8d360b;
+ }
+@@ -507,9 +502,77 @@ label[for="edit-url"] {
+   font-size: 14px;
+ }
+ 
+-.hazard-report-list li p {
++.hazard-report-button {
++  width: 100%;
++  min-height: 48px;
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++  gap: 12px;
++  padding: 12px 4px;
++  background: transparent;
++  border: 0;
++  border-radius: 6px;
++  color: #10233f;
++  font: inherit;
++  text-align: left;
++  cursor: pointer;
++}
++
++.hazard-report-button:hover {
++  background: #edf5ff;
++}
++
++.hazard-report-summary {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 6px 8px;
++}
++
++.hazard-report-summary time {
+   flex-basis: 100%;
++}
++
++.hazard-report-chevron {
++  flex: 0 0 8px;
++  height: 8px;
++  margin-right: 4px;
++  border-top: 2px solid #3572bb;
++  border-right: 2px solid #3572bb;
++  transform: rotate(45deg);
++}
++
++.hazard-detail-back {
++  min-height: 44px;
++  margin-bottom: 12px;
++  padding: 0;
++  background: transparent;
++  border: 0;
++  color: #1459bd;
++  font: inherit;
++  font-weight: 700;
++  cursor: pointer;
++}
++
++.hazard-detail-card dl {
+   margin: 0;
++}
++
++.hazard-detail-card dl > div + div {
++  border-top: 1px solid #e0e8f2;
++  margin-top: 16px;
++  padding-top: 16px;
++}
++
++.hazard-detail-card dt {
++  color: #52657f;
++  font-size: 14px;
++  font-weight: 700;
++}
++
++.hazard-detail-card dd {
++  margin: 6px 0 0;
+   overflow-wrap: anywhere;
+   white-space: pre-wrap;
+ }

@@ -1966,6 +1966,62 @@ p {
   content: "✓  ";
 }
 
+.development-phase li.waiting {
+  color: #8a5200;
+}
+
+.development-phase li.waiting::marker {
+  content: "○  ";
+}
+
+.roadmap-updated {
+  margin-top: 14px;
+
+  color: var(--muted);
+
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.roadmap-key {
+  display: flex;
+  flex-wrap: wrap;
+
+  justify-content: center;
+
+  gap: 8px 28px;
+
+  margin: 12px 0 0;
+
+  padding: 0;
+
+  color: var(--muted);
+
+  font-size: 0.88rem;
+
+  list-style: none;
+}
+
+.roadmap-key li::before {
+  content: "•  ";
+}
+
+.roadmap-key li.done {
+  color: #397252;
+}
+
+.roadmap-key li.done::before {
+  content: "✓  ";
+}
+
+.roadmap-key li.waiting {
+  color: #8a5200;
+}
+
+.roadmap-key li.waiting::before {
+  content: "○  ";
+}
+
 .github-roadmap-cta {
   max-width: 950px;
 

@@ -1,0 +1,686 @@
+diff --git a/.assetsignore b/.assetsignore
+new file mode 100644
+index 0000000..337bbd3
+--- /dev/null
++++ b/.assetsignore
+@@ -0,0 +1,13 @@
++/*
++!/apps/
++/apps/*
++!/apps/worksite-link/
++/apps/worksite-link/backend/
++!/prototype/
++!/assets/
++/assets/*
++!/assets/media-kit/
++/assets/media-kit/*
++!/assets/media-kit/logos/
++/assets/media-kit/logos/*
++!/assets/media-kit/logos/jordan-mark.png
+diff --git a/apps/worksite-link/.assetsignore b/apps/worksite-link/.assetsignore
+deleted file mode 100644
+index 21df648..0000000
+--- a/apps/worksite-link/.assetsignore
++++ /dev/null
+@@ -1 +0,0 @@
+-backend/
+diff --git a/apps/worksite-link/backend/README.md b/apps/worksite-link/backend/README.md
+index 1424d24..14e73a0 100644
+--- a/apps/worksite-link/backend/README.md
++++ b/apps/worksite-link/backend/README.md
+@@ -7,9 +7,16 @@ npx --yes wrangler@4.169.0 d1 migrations apply jordan-worksite-link-local --loca
+ npx --yes wrangler@4.169.0 dev
+ ```
+ 
+-Open http://127.0.0.1:8787 and create a worksite with sample details. Open the
+-crew link in a separate browser profile. Use the private edit link to update
+-the arrival point or time, then reload the original crew link.
++Open http://127.0.0.1:8787 to use the phone preview. Choose Crew or Foreman
++and use the demo credentials shown on the sign-in screen. Demo sign-in
++selects a role locally. The incident prototype keeps demo reports in the
++browser, while Worksite Link stores arrival details in local D1.
++
++To test a shared arrival link, sign in as Foreman, open Worksite Link,
++and create a sample worksite. Open the crew link in a second browser
++profile. Use the private edit link to update the arrival point or time,
++then reload the original crew link. The standalone editor is at
++http://127.0.0.1:8787/worksite/.
+ 
+ Anyone with a crew link can read its arrival details. Anyone with a private
+ edit link can change them. The database ID in this config is for local use.
+diff --git a/apps/worksite-link/backend/worker.mjs b/apps/worksite-link/backend/worker.mjs
+index de29231..73b3b12 100644
+--- a/apps/worksite-link/backend/worker.mjs
++++ b/apps/worksite-link/backend/worker.mjs
+@@ -121,10 +121,38 @@ async function handleApi(request, db, pathname) {
+     : error("Edit link is invalid.", 403);
+ }
+ 
++const worksiteDirectory = "/apps/worksite-link";
++const worksiteFiles = new Set(["app.js", "styles.css", "crew.js", "crew.html"]);
++
++function assetPath(pathname) {
++  if (pathname === "/" || pathname === "/index.html") {
++    return worksiteDirectory + "/preview.html";
++  }
++  if (pathname === "/worksite/") return worksiteDirectory + "/index.html";
++  if (pathname === "/crew" || pathname === "/crew.html") {
++    return worksiteDirectory + "/crew.html";
++  }
++
++  const file = pathname.replace(/^\/(?:worksite\/)?/, "");
++  if (worksiteFiles.has(file)) return worksiteDirectory + "/" + file;
++
++  return pathname;
++}
++
+ export default {
+   async fetch(request, env) {
+-    const { pathname } = new URL(request.url);
+-    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
++    const url = new URL(request.url);
++    const { pathname } = url;
++
++    if (["/worksite", worksiteDirectory, worksiteDirectory + "/",
++      worksiteDirectory + "/index.html"].includes(pathname)) {
++      url.pathname = "/worksite/";
++      return Response.redirect(url, 307);
++    }
++    if (!pathname.startsWith("/api/")) {
++      url.pathname = assetPath(pathname);
++      return env.ASSETS.fetch(new Request(url, request));
++    }
+ 
+     try {
+       return await handleApi(request, env.DB, pathname);
+diff --git a/apps/worksite-link/backend/wrangler.toml b/apps/worksite-link/backend/wrangler.toml
+index 22a41c3..49fb1c0 100644
+--- a/apps/worksite-link/backend/wrangler.toml
++++ b/apps/worksite-link/backend/wrangler.toml
+@@ -3,8 +3,10 @@ main = "worker.mjs"
+ compatibility_date = "2026-11-27"
+ 
+ [assets]
+-directory = ".."
++directory = "../../.."
+ binding = "ASSETS"
++html_handling = "none"
++run_worker_first = true
+ 
+ [[d1_databases]]
+ binding = "DB"
+diff --git a/apps/worksite-link/preview.css b/apps/worksite-link/preview.css
+new file mode 100644
+index 0000000..0862229
+--- /dev/null
++++ b/apps/worksite-link/preview.css
+@@ -0,0 +1,181 @@
++:root {
++  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
++  color: #132742;
++  background: #0c1728;
++  font-synthesis: none;
++  --blue: #1459bd;
++  --navy: #0f2544;
++  --muted: #52657f;
++  --line: #d8e3f0;
++}
++
++* { box-sizing: border-box; }
++[hidden] { display: none !important; }
++body { margin: 0; }
++button, input { font: inherit; }
++button { cursor: pointer; }
++:focus-visible { outline: 3px solid #4b90ff; outline-offset: 3px; }
++
++.preview-stage {
++  min-height: 100dvh;
++  display: grid;
++  grid-template-columns: minmax(220px, 290px) minmax(0, 420px);
++  align-items: center;
++  justify-content: center;
++  gap: clamp(36px, 7vw, 104px);
++  padding: 24px;
++  background: radial-gradient(ellipse at 55% 42%, #182d48, #0c1728 72%);
++}
++
++.preview-context { color: #f2f7ff; }
++.context-brand, .header-brand, .welcome-brand {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  font-weight: 800;
++  letter-spacing: .14em;
++}
++.context-brand { margin-bottom: 64px; font-size: 15px; }
++.context-brand img, .header-brand img, .welcome-brand img {
++  object-fit: contain;
++  border-radius: 9px;
++  background: #0f2544;
++}
++.context-label, .eyebrow {
++  font-size: 12px;
++  font-weight: 800;
++  letter-spacing: .13em;
++}
++.context-label { color: #9bbfff; }
++.context-title {
++  margin: 12px 0 14px;
++  font-size: clamp(32px, 4vw, 51px);
++  font-weight: 750;
++  letter-spacing: -.05em;
++  line-height: 1.06;
++}
++.context-detail { color: #c3d0e1; font-size: 16px; line-height: 1.6; }
++
++.phone {
++  position: relative;
++  width: 100%;
++  height: min(840px, calc(100dvh - 48px));
++  min-height: 580px;
++  display: flex;
++  flex-direction: column;
++  border: 8px solid #0a1019;
++  border-radius: 47px;
++  overflow: hidden;
++  background: #f1f5fa;
++  box-shadow: 0 0 0 1px #607187, 0 0 0 4px #28374b, 0 24px 70px #0007;
++}
++.device-status {
++  position: relative;
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++  flex: 0 0 51px;
++  padding: 0 24px;
++  background: var(--navy);
++  color: white;
++  font-size: 13px;
++  font-weight: 750;
++}
++.camera {
++  position: absolute;
++  left: 50%;
++  translate: -50%;
++  width: 104px;
++  height: 24px;
++  border-radius: 40px;
++  background: #070d16;
++}
++.device-indicators, .signal { display: flex; align-items: flex-end; gap: 3px; }
++.device-indicators { gap: 7px; align-items: center; }
++.signal i { width: 3px; height: 4px; border-radius: 1px; background: white; }
++.signal i:nth-child(2) { height: 6px; }
++.signal i:nth-child(3) { height: 8px; }
++.signal i:nth-child(4) { height: 10px; }
++.battery { width: 17px; height: 9px; border: 1px solid #fff; border-radius: 2px; position: relative; }
++.battery::before { content: ""; position: absolute; inset: 1px; border-radius: 1px; background: white; }
++.battery::after { content: ""; position: absolute; left: 100%; top: 2px; width: 2px; height: 3px; background: white; }
++.phone-content { flex: 1; min-height: 0; display: grid; }
++.screen { min-height: 0; overflow: auto; padding: 25px 21px; }
++.device-bottom { display: grid; place-items: center; min-height: 22px; background: #f1f5fa; }
++.device-bottom span { width: 112px; height: 4px; background: #1a2a40; border-radius: 5px; }
++
++.welcome { background: linear-gradient(153deg, #0f2544 15%, #143965 64%, #174479); color: white; }
++.welcome-brand { font-size: 19px; }
++.welcome-brand img { box-shadow: 0 0 0 1px #ffffff33; }
++.welcome-heading { margin: clamp(36px, 7vh, 73px) 0 24px; }
++h1 { font-size: clamp(26px, 7vw, 34px); line-height: 1.12; letter-spacing: -.045em; margin: 0; }
++h1:focus { outline: none; }
++.welcome-heading p, .welcome-footer { color: #d1e0f5; line-height: 1.5; }
++.welcome-footer { margin: 24px 0 10px; font-size: 13px; }
++.role-list, .tool-list { display: grid; gap: 10px; }
++.role-card, .tool-card {
++  width: 100%;
++  display: grid;
++  grid-template-columns: 40px 1fr 9px;
++  align-items: center;
++  gap: 12px;
++  padding: 13px 15px;
++  text-align: left;
++  background: white;
++  color: #132742;
++  border: 1px solid var(--line);
++  border-radius: 14px;
++}
++.role-card { min-height: 76px; border-color: transparent; }
++.tool-card { min-height: 66px; }
++.role-card:hover, .tool-card:hover { background: #edf5ff; border-color: #92b8f2; }
++.role-card strong, .tool-card strong { display: block; font-size: 16px; }
++.role-card small, .tool-card small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); line-height: 1.3; }
++.chevron { width: 7px; height: 7px; border-top: 2px solid #617b9f; border-right: 2px solid #617b9f; transform: rotate(45deg); }
++
++.icon { width: 40px; height: 40px; border-radius: 11px; background: #e6f0ff; color: #1554a7; display: grid; place-items: center; }
++.icon::before { content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--shape) center / contain no-repeat; }
++.icon-crew { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 20v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3m1-15a3 3 0 0 1 0 6m2 2a4 4 0 0 1 3 4v3'/%3E%3C/svg%3E"); }
++.icon-foreman { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 16v-2a8 8 0 0 1 5-7m6 0a8 8 0 0 1 5 7v2M9 11V5h6v6M3 16h18v3H3z'/%3E%3C/svg%3E"); }
++.icon-arrival { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Cpath d='M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E"); }
++.icon-alert { background: #fff0e2; color: #a34813; --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20L12 3Zm0 6v4m0 3v.1'/%3E%3C/svg%3E"); }
++.icon-reports { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='5' y='4' width='14' height='16' rx='2'/%3E%3Cpath d='M9 9h6m-6 4h6m-6 4h3'/%3E%3C/svg%3E"); }
++
++.screen-header, .feature-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
++.text-button { padding: 6px 0; color: var(--blue); background: transparent; border: 0; font-size: 14px; font-weight: 750; }
++.text-button:hover { text-decoration: underline; }
++.screen-header .text-button { min-height: 40px; }
++.header-brand { font-size: 13px; }
++.screen-heading { margin: 27px 0 24px; }
++.screen-heading h1 { margin-top: 8px; }
++.screen-heading p, .overview-hero p { line-height: 1.45; margin: 10px 0 0; }
++.screen-heading p { color: var(--muted); }
++.eyebrow { color: var(--blue); }
++form { display: grid; gap: 9px; }
++form label { font-size: 14px; font-weight: 750; }
++form input { min-width: 0; width: 100%; border: 1px solid #bbcce0; border-radius: 10px; padding: 12px; margin-bottom: 6px; color: #132742; background: white; }
++.form-error { margin: 0; color: #a22d20; font-size: 14px; line-height: 1.4; }
++.primary-button { min-height: 48px; padding: 10px 15px; border: 0; border-radius: 11px; color: white; background: var(--blue); font-weight: 750; }
++.primary-button:hover { background: #0e489c; }
++.demo-card { display: grid; gap: 5px; margin-top: 23px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: #e9f1fc; font-size: 14px; }
++.demo-card .text-button { justify-self: start; }
++.overview-hero { margin: 14px 0 23px; border-radius: 16px; padding: 19px; color: white; background: linear-gradient(126deg, #0f2544, #194778); }
++.overview-hero .eyebrow { color: #a7cbff; }
++.overview-hero h1 { margin-top: 7px; font-size: 29px; }
++.overview-hero p { color: #e0ecff; font-size: 14px; }
++#tools-title { font-size: 17px; margin: 0 0 10px; }
++.example-button { margin-top: 14px; }
++.feature-screen { min-height: 0; display: flex; flex-direction: column; }
++.feature-header { justify-content: flex-start; min-height: 49px; padding: 0 13px; border-bottom: 1px solid var(--line); background: #f8fbff; }
++.feature-header h1 { font-size: 17px; line-height: 1.15; letter-spacing: -.02em; margin-left: auto; }
++#feature-frame { display: block; flex: 1; min-height: 0; width: 100%; border: 0; background: #f0f5fb; }
++
++@media (max-width: 700px) {
++  .preview-stage { grid-template-columns: minmax(0, 420px); }
++  .preview-context { display: none; }
++}
++@media (max-width: 460px) {
++  .preview-stage { display: block; padding: 0; }
++  .phone { height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
++  .device-status, .device-bottom { display: none; }
++}
+diff --git a/apps/worksite-link/preview.html b/apps/worksite-link/preview.html
+new file mode 100644
+index 0000000..78e2346
+--- /dev/null
++++ b/apps/worksite-link/preview.html
+@@ -0,0 +1,135 @@
++<!doctype html>
++<html lang="en">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="robots" content="noindex">
++  <meta name="referrer" content="no-referrer">
++  <meta name="theme-color" content="#0c1728">
++  <title>JORDAN · App Preview</title>
++  <link rel="icon" href="/assets/media-kit/logos/jordan-mark.png">
++  <link rel="stylesheet" href="/apps/worksite-link/preview.css">
++  <script src="/apps/worksite-link/preview.js" defer></script>
++</head>
++<body>
++  <div class="preview-stage">
++    <aside class="preview-context">
++      <div class="context-brand">
++        <img src="/assets/media-kit/logos/jordan-mark.png" alt="" width="36" height="36">
++        <span>JORDAN</span>
++      </div>
++      <p class="context-label">APP PREVIEW</p>
++      <p class="context-title">A shift with JORDAN</p>
++      <p class="context-detail">Walk through the app as a crew member or a foreman. Sign out to try the other role.</p>
++    </aside>
++
++    <main class="phone" aria-label="JORDAN phone preview">
++      <div class="device-status" aria-hidden="true">
++        <span id="device-time">9:41</span>
++        <div class="camera"></div>
++        <div class="device-indicators">
++          <span class="signal"><i></i><i></i><i></i><i></i></span>
++          <span class="battery"></span>
++        </div>
++      </div>
++
++      <div class="phone-content">
++        <section id="welcome" class="screen welcome">
++          <header class="welcome-brand">
++            <img src="/assets/media-kit/logos/jordan-mark.png" alt="" width="54" height="54">
++            <span>JORDAN</span>
++          </header>
++          <div class="welcome-heading">
++            <h1 tabindex="-1">Sign in to JORDAN</h1>
++            <p>Choose your role to open your worksite tools.</p>
++          </div>
++
++          <div class="role-list">
++            <button class="role-card" type="button" data-role="crew">
++              <span class="icon icon-crew" aria-hidden="true"></span>
++              <span><strong>Crew</strong><small>Arrival, safety reports, and alerts</small></span>
++              <span class="chevron" aria-hidden="true"></span>
++            </button>
++            <button class="role-card" type="button" data-role="foreman">
++              <span class="icon icon-foreman" aria-hidden="true"></span>
++              <span><strong>Foreman</strong><small>Worksites, crew status, and incidents</small></span>
++              <span class="chevron" aria-hidden="true"></span>
++            </button>
++          </div>
++          <p class="welcome-footer">Use the demo credentials provided on the sign-in screen.</p>
++        </section>
++
++        <section id="login" class="screen inner-screen" hidden>
++          <header class="screen-header">
++            <button type="button" class="text-button" id="login-back">Back</button>
++          </header>
++          <div class="screen-heading">
++            <span class="eyebrow">JORDAN</span>
++            <h1 id="login-title" tabindex="-1"></h1>
++            <p>Enter the demo credentials for this role.</p>
++          </div>
++          <form id="login-form">
++            <label for="demo-email">Email</label>
++            <input id="demo-email" type="email" required autocomplete="off" spellcheck="false">
++            <label for="demo-password">Password</label>
++            <input id="demo-password" type="password" required autocomplete="off">
++            <p class="form-error" id="login-error" role="alert" hidden></p>
++            <button type="submit" class="primary-button">Sign in</button>
++          </form>
++          <div class="demo-card">
++            <strong>Demo credentials</strong>
++            <span id="demo-account"></span>
++            <span>Password <code id="demo-code"></code></span>
++            <button type="button" class="text-button" id="fill-demo">Fill demo credentials</button>
++          </div>
++        </section>
++
++        <section id="overview" class="screen inner-screen" hidden>
++          <header class="screen-header">
++            <div class="header-brand">
++              <img src="/assets/media-kit/logos/jordan-mark.png" alt="" width="28" height="28">
++              <span>JORDAN</span>
++            </div>
++            <button type="button" class="text-button" id="sign-out">Sign out</button>
++          </header>
++          <div class="overview-hero">
++            <span class="eyebrow" id="overview-role"></span>
++            <h1 id="overview-title" tabindex="-1"></h1>
++            <p id="overview-description"></p>
++          </div>
++          <h2 id="tools-title">Your tools</h2>
++          <div class="tool-list" id="tools" aria-labelledby="tools-title"></div>
++        </section>
++
++        <section id="arrival" class="screen inner-screen" hidden>
++          <header class="screen-header">
++            <button type="button" class="text-button" id="arrival-back">Back to overview</button>
++          </header>
++          <div class="screen-heading">
++            <span class="eyebrow">CREW</span>
++            <h1 tabindex="-1">Arrival brief</h1>
++            <p>Open the crew link from your foreman to see where and when to report.</p>
++          </div>
++          <form id="arrival-form">
++            <label for="arrival-url">Crew link</label>
++            <input id="arrival-url" type="url" placeholder="Paste the crew arrival link" required>
++            <p id="arrival-error" class="form-error" role="alert" hidden></p>
++            <button class="primary-button" type="submit">Open arrival brief</button>
++          </form>
++          <button type="button" id="example-arrival" class="text-button example-button">Open sample arrival brief</button>
++        </section>
++
++        <section id="feature" class="feature-screen" hidden>
++          <header class="feature-header">
++            <button type="button" class="text-button" id="feature-back">Overview</button>
++            <h1 id="feature-title" tabindex="-1"></h1>
++            <button type="button" class="text-button" id="new-worksite" hidden>New worksite</button>
++          </header>
++          <iframe id="feature-frame" title="JORDAN tool"></iframe>
++        </section>
++      </div>
++      <div class="device-bottom" aria-hidden="true"><span></span></div>
++    </main>
++  </div>
++</body>
++</html>
+diff --git a/apps/worksite-link/preview.js b/apps/worksite-link/preview.js
+new file mode 100644
+index 0000000..daeae22
+--- /dev/null
++++ b/apps/worksite-link/preview.js
+@@ -0,0 +1,241 @@
++const roles = {
++  crew: {
++    label: "Crew",
++    title: "Crew overview",
++    description: "Get to your worksite, report hazards, and see crew activity.",
++    tools: [
++      ["Arrival brief", "Report time, staging pin, and directions", "arrival", "arrival"],
++      ["Work zone & alerts", "See the current work zone and latest alert", "foreman", "/prototype/index.html"],
++      ["Report a hazard", "Open the worker reporting flow", "alert", "/prototype/index.html#report"],
++      ["Safety reports", "Review reports, alerts, and outcomes", "reports", "/prototype/reports.html"],
++      ["My crew", "Crew roster and alert status", "crew", "/prototype/crew.html"],
++    ],
++  },
++  foreman: {
++    label: "Foreman",
++    title: "Foreman overview",
++    description: "Set up the worksite and track your crew’s safety reports.",
++    tools: [
++      ["Worksite Link", "Set up or update arrival instructions", "arrival", "/worksite/"],
++      ["Foreman dashboard", "Review active incidents and record a response", "foreman", "/prototype/foreman.html"],
++      ["Safety reports", "Filter reports and open incident details", "reports", "/prototype/foreman-reports.html"],
++      ["Crew status", "View the roster, alerts, and acknowledgements", "crew", "/prototype/foreman-crew.html"],
++    ],
++  },
++};
++const demoPassword = "JordanDemo26";
++const roleStorageKey = "jordan-preview-role";
++const editorStorageKey = "jordan-preview-editor";
++const screens = [...document.querySelectorAll(".phone-content > section")];
++const get = (id) => document.getElementById(id);
++const frame = get("feature-frame");
++let role = sessionStorage.getItem(roleStorageKey);
++let selectedRole;
++let featurePath;
++
++function show(screenId, focus = true) {
++  for (const screen of screens) {
++    screen.hidden = screen.id !== screenId;
++  }
++  const active = get(screenId);
++  active.scrollTop = 0;
++  if (focus) active.querySelector("h1")?.focus({ preventScroll: true });
++}
++
++function accountEmail(roleId) {
++  return roleId + "@jordan.demo";
++}
++
++function selectRole(id) {
++  selectedRole = id;
++  const account = accountEmail(id);
++  get("login-title").textContent = roles[id].label + " sign-in";
++  get("demo-account").textContent = account;
++  get("demo-code").textContent = demoPassword;
++  get("login-form").reset();
++  get("login-error").hidden = true;
++  show("login");
++}
++
++function configureEmbeddedPage() {
++  const location = frame.contentWindow.location;
++  if (location.origin !== window.location.origin) return;
++  const doc = frame.contentDocument;
++
++  if (location.pathname.startsWith("/worksite/")) {
++    const style = doc.createElement("style");
++    style.textContent =
++      ".app-header { padding: 13px 15px; } .app-main, .crew-main { padding: 22px 15px; }" +
++      ".app-shell > main { padding: 22px 15px; } .version, .app-shell > footer { display: none; }";
++    doc.head.append(style);
++
++    const crewPreview = doc.getElementById("open-crew-view");
++    crewPreview?.addEventListener("click", (event) => {
++      event.preventDefault();
++      rememberEditor();
++      const url = new URL(crewPreview.href);
++      openFeature("Crew arrival preview", url.pathname + url.search);
++    });
++  }
++
++  if (location.pathname.startsWith("/prototype/")) {
++    for (const anchor of doc.querySelectorAll("a")) {
++      if (/worker view/i.test(anchor.textContent)) {
++        anchor.closest("nav")?.style.setProperty("grid-template-columns", "repeat(3, 1fr)");
++        anchor.remove();
++      }
++    }
++
++    if (location.hash === "#report") doc.getElementById("reportHazardButton")?.click();
++  }
++}
++
++function openFeature(title, path) {
++  featurePath = path;
++  get("feature-title").textContent = title;
++  frame.title = title;
++  get("new-worksite").hidden = role !== "foreman" || path.split("#")[0] !== "/worksite/";
++  frame.src = path;
++  show("feature");
++}
++
++function rememberEditor() {
++  if (!featurePath?.startsWith("/worksite/") || role !== "foreman") return;
++
++  const location = frame.contentWindow.location;
++  const editor = new URLSearchParams(location.hash.slice(1));
++  if (location.pathname === "/worksite/" && editor.has("id") && editor.has("key")) {
++    sessionStorage.setItem(editorStorageKey, "/worksite/" + location.hash);
++  }
++}
++
++function closeFeature() {
++  rememberEditor();
++  featurePath = undefined;
++  frame.removeAttribute("src");
++  show("overview");
++}
++
++function renderOverview(focus = true) {
++  const config = roles[role];
++  get("overview-role").textContent = config.label;
++  get("overview-title").textContent = config.title;
++  get("overview-description").textContent = config.description;
++  const tools = get("tools");
++  tools.replaceChildren();
++
++  for (const [label, detail, icon, path] of config.tools) {
++    const button = document.createElement("button");
++    button.className = "tool-card";
++    button.type = "button";
++    const symbol = document.createElement("span");
++    symbol.className = "icon icon-" + icon;
++    symbol.setAttribute("aria-hidden", "true");
++    const copy = document.createElement("span");
++    const title = document.createElement("strong");
++    const description = document.createElement("small");
++    title.textContent = label;
++    description.textContent = detail;
++    copy.append(title, description);
++    const chevron = document.createElement("span");
++    chevron.className = "chevron";
++    chevron.setAttribute("aria-hidden", "true");
++    button.append(symbol, copy, chevron);
++    button.addEventListener("click", () => {
++      if (path === "arrival") {
++        get("arrival-error").hidden = true;
++        show("arrival");
++        return;
++      }
++      const savedEditor = path === "/worksite/" ? sessionStorage.getItem(editorStorageKey) : null;
++      openFeature(label, savedEditor || path);
++    });
++    tools.append(button);
++  }
++
++  show("overview", focus);
++}
++
++for (const button of document.querySelectorAll("[data-role]")) {
++  button.addEventListener("click", () => selectRole(button.dataset.role));
++}
++
++get("login-back").addEventListener("click", () => show("welcome"));
++get("fill-demo").addEventListener("click", () => {
++  get("demo-email").value = accountEmail(selectedRole);
++  get("demo-password").value = demoPassword;
++  get("login-error").hidden = true;
++});
++get("login-form").addEventListener("submit", (event) => {
++  event.preventDefault();
++  const matches = get("demo-email").value.trim().toLowerCase() === accountEmail(selectedRole)
++    && get("demo-password").value === demoPassword;
++  if (!matches) {
++    get("login-error").textContent = "Use the demo email and password shown below.";
++    get("login-error").hidden = false;
++    return;
++  }
++  role = selectedRole;
++  sessionStorage.setItem(roleStorageKey, role);
++  get("login-form").reset();
++  renderOverview();
++});
++get("sign-out").addEventListener("click", () => {
++  sessionStorage.removeItem(roleStorageKey);
++  sessionStorage.removeItem(editorStorageKey);
++  role = undefined;
++  get("arrival-form").reset();
++  show("welcome");
++});
++get("arrival-back").addEventListener("click", () => show("overview"));
++get("arrival-form").addEventListener("submit", (event) => {
++  event.preventDefault();
++  const url = new URL(get("arrival-url").value);
++  const isCrewPath = ["/crew", "/crew.html", "/worksite/crew.html", "/apps/worksite-link/crew.html"].includes(url.pathname);
++  const snapshot = new URLSearchParams(url.hash.slice(1));
++  if (url.origin !== window.location.origin ||
++      !isCrewPath || !(url.searchParams.has("id") || snapshot.has("name"))) {
++    get("arrival-error").textContent = "Paste a crew arrival link from this preview.";
++    get("arrival-error").hidden = false;
++    return;
++  }
++  openFeature("Arrival brief", url.pathname + url.search + url.hash);
++});
++get("example-arrival").addEventListener("click", () => {
++  const nextShift = new Date();
++  nextShift.setDate(nextShift.getDate() + 1);
++  const details = new URLSearchParams({
++    name: "US-30 pavement repairs",
++    date: nextShift.toLocaleDateString("en-CA"),
++    time: "07:00",
++    location: "North staging gate",
++    instructions: "Park in the marked crew area and check in with the foreman.",
++    contact: "Crew lead on radio channel 2",
++    latitude: "40.7867",
++    longitude: "-82.5554",
++  });
++  openFeature("Arrival brief", "/worksite/crew.html#" + details);
++});
++get("feature-back").addEventListener("click", closeFeature);
++get("new-worksite").addEventListener("click", () => {
++  sessionStorage.removeItem(editorStorageKey);
++  openFeature("Worksite Link", "/worksite/");
++});
++frame.addEventListener("load", configureEmbeddedPage);
++
++get("device-time").textContent = new Intl.DateTimeFormat(undefined, {
++  hour: "numeric", minute: "2-digit", hour12: false,
++}).format(new Date());
++
++// The editor previously lived at the preview root. Keep existing private links usable.
++function openLegacyEditor() {
++  const params = new URLSearchParams(window.location.hash.slice(1));
++  if (params.has("id") && params.has("key")) {
++    window.location.replace("/worksite/" + window.location.hash);
++    return true;
++  }
++  return false;
++}
++
++window.addEventListener("hashchange", openLegacyEditor);
++if (!openLegacyEditor() && Object.hasOwn(roles, role)) renderOverview(false);

@@ -172,7 +172,7 @@ const totalCrew =
  * nobody acknowledges:
  * 0 / 6
  *
- * Kay acknowledges:
+ * Sam acknowledges:
  * 1 / 6
  *
  * foreman briefs entire crew:
@@ -261,7 +261,7 @@ function renderIncidentSummary() {
 
     incidentWorkZone.textContent =
       report.workZone ||
-      "I-70 Eastbound";
+      "SR-99 Northbound";
 
   }
 

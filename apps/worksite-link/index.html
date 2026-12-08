@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1d2126">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/apps/worksite-link/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="JORDAN">
+  <title>JORDAN | Worksite Link</title>
+
+  <link rel="stylesheet" href="/apps/worksite-link/vendor/leaflet/leaflet.css">
+  <script defer src="/apps/worksite-link/vendor/leaflet/leaflet.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="/apps/worksite-link/config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body class="worksite-field road-edges">
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <img class="brand-logo" src="/apps/worksite-link/icons/jordan-mark-128.png" alt="" width="40" height="40">
+        <div>
+          <strong>JORDAN</strong>
+          <span>WORKSITE LINK</span>
+        </div>
+      </div>
+      <span class="version">FIELD TOOLS / BETA</span>
+    </header>
+
+    <main id="worksite-editor">
+      <div class="page-heading">
+        <span class="eyebrow">WORKSITE MANAGEMENT</span>
+        <h1>Create a worksite</h1>
+        <p id="worksite-heading-context">Set the crew’s report time, staging point, and access instructions.</p>
+      </div>
+
+      <div id="worksite-segments" class="worksite-segments" role="group" aria-label="Worksite sections" hidden>
+        <button type="button" id="show-worksite-reports" aria-controls="worksite-reports" aria-pressed="false">Hazard reports</button>
+        <button type="button" id="show-worksite-details" aria-controls="worksite-details" aria-pressed="true">Site details</button>
+      </div>
+      <details class="panel hazard-panel" id="worksite-reports" hidden>
+        <summary>Hazard reports <span id="hazard-report-count"></span></summary>
+        <div class="hazard-inbox">
+          <button type="button" class="secondary-button" id="refresh-hazard-reports">Refresh reports</button>
+          <p id="hazard-reports-message" role="status"></p>
+          <ul class="hazard-report-list" id="hazard-report-list" aria-label="Hazard reports for this worksite"></ul>
+        </div>
+      </details>
+
+      <div class="content-grid" id="worksite-details">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Worksite details</h2>
+            <p>Enter the information workers need before arriving.</p>
+          </div>
+
+          <form id="worksite-form">
+            <label for="job-name">Worksite name *</label>
+            <input id="job-name" required maxlength="100"
+              placeholder="e.g. Route 30 Eastbound Maintenance">
+
+            <div class="form-row">
+              <div>
+                <label for="report-date">Report date *</label>
+                <input type="date" id="report-date" required>
+              </div>
+              <div>
+                <label for="report-time">Report time *</label>
+                <input type="time" id="report-time" required>
+              </div>
+            </div>
+
+            <label for="location-name">Arrival / staging location *</label>
+            <input id="location-name" required maxlength="180"
+              placeholder="e.g. Approved eastbound staging entrance">
+
+
+            <div class="map-section">
+              <div class="map-heading">
+                <div>
+                  <label for="arrival-map">Choose arrival point *</label>
+                  <p>Move the map and click the approved crew
+                  staging or entry location.</p>
+                </div>
+              </div>
+
+              <div id="arrival-map"
+                aria-label="Interactive arrival location map"></div>
+
+              <div class="map-status" id="map-status"
+                role="status">
+                Select a location on the map.
+              </div>
+            </div>
+
+            <details class="advanced-location">
+              <summary>Advanced coordinates</summary>
+            <div class="form-row">
+              <div>
+                <label for="latitude">Latitude *</label>
+                <input id="latitude" type="number" required
+                  min="-90" max="90" step="any"
+                  placeholder="e.g. 40.12345">
+              </div>
+              <div>
+                <label for="longitude">Longitude *</label>
+                <input id="longitude" type="number" required
+                  min="-180" max="180" step="any"
+                  placeholder="e.g. -75.12345">
+              </div>
+            </div>
+
+            <p class="help-text">
+              Use coordinates for the foreman-approved staging location,
+              not the middle of an active roadway.
+            </p>
+
+            </details>
+
+            <label for="instructions">Access instructions</label>
+            <textarea id="instructions" rows="4" maxlength="2000"
+              placeholder="Where to enter, park, and check in. Include any important access restrictions."></textarea>
+
+            <label for="contact">Site contact (optional)</label>
+            <input id="contact" maxlength="120"
+              placeholder="e.g. Crew lead / radio channel">
+
+            <button id="save-worksite" class="primary-button" type="submit">
+              Save worksite &rarr;
+            </button>
+            <p id="save-message" class="save-message" role="status"></p>
+            <div class="share-section">
+              <h3>Share with your crew</h3>
+              <p>Save to get a crew link that stays the same when details change.</p>
+
+              <div id="share-result" hidden>
+                <label for="share-url">Crew arrival link</label>
+                <textarea id="share-url"
+                  rows="3" readonly></textarea>
+
+                <button id="copy-link"
+                  class="secondary-button"
+                  type="button">
+                  Copy link
+                </button>
+
+                <a id="open-crew-view"
+                  class="crew-preview-link"
+                  target="_blank"
+                  rel="noopener noreferrer">
+                  Preview worker page &#8599;
+                </a>
+
+                <label for="edit-url">Private edit link</label>
+                <p>Keep this link for yourself. Anyone with it can edit the worksite.</p>
+                <textarea id="edit-url" rows="3" readonly></textarea>
+                <button id="copy-edit-link" class="secondary-button" type="button">
+                  Copy private edit link
+                </button>
+              </div>
+
+              <p id="share-message" role="status"></p>
+            </div>
+
+          </form>
+        </section>
+
+        <aside class="preview-column">
+          <section class="panel preview-panel">
+            <span class="eyebrow">CREW VIEW</span>
+            <h2>Arrival instructions</h2>
+            <p class="preview-subtitle">
+              This is what a worker will see.
+            </p>
+
+            <div class="preview-card">
+              <span class="status-label">WORKSITE INFORMATION</span>
+              <h3 id="preview-name">No worksite saved yet</h3>
+              <div class="preview-detail">
+                <span>REPORTING TIME</span>
+                <strong id="preview-date">Not set</strong>
+              </div>
+              <div class="preview-detail">
+                <span>DESIGNATED ARRIVAL POINT</span>
+                <strong id="preview-location">Not set</strong>
+              </div>
+              <div class="preview-detail">
+                <span>ACCESS INSTRUCTIONS</span>
+                <p id="preview-instructions">Not provided</p>
+              </div>
+              <div class="preview-detail">
+                <span>SITE CONTACT</span>
+                <p id="preview-contact">Not provided</p>
+              </div>
+              <div class="navigation-options">
+                <a id="directions-link" class="directions-button"
+                  target="_blank" rel="noopener noreferrer" hidden>
+                  Google Maps &#8599;
+                </a>
+                <a id="apple-directions" class="directions-button"
+                  target="_blank" rel="noopener noreferrer" hidden>
+                  Apple Maps &#8599;
+                </a>
+                <a id="waze-directions" class="directions-button"
+                  target="_blank" rel="noopener noreferrer" hidden>
+                  Waze &#8599;
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <div class="notice">
+            <strong>Prototype notice</strong>
+            <p>
+              Always follow employer-approved traffic-control
+              and site-access instructions.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <main id="hazard-detail" hidden>
+      <button type="button" id="back-to-hazard-reports" class="hazard-detail-back">Back to hazard reports</button>
+      <div class="page-heading">
+        <h1 id="hazard-detail-title" tabindex="-1"></h1>
+        <p id="hazard-detail-worksite"></p>
+      </div>
+      <section class="panel hazard-detail-card" aria-label="Report details">
+        <dl>
+          <div>
+            <dt>Status</dt>
+            <dd><span id="hazard-detail-status" class="report-status"></span></dd>
+          </div>
+          <div>
+            <dt>Urgency</dt>
+            <dd><span id="hazard-detail-urgency" class="report-urgency"></span></dd>
+          </div>
+          <div>
+            <dt>Submitted</dt>
+            <dd><time id="hazard-detail-time"></time></dd>
+          </div>
+          <div>
+            <dt>Report notes</dt>
+            <dd id="hazard-detail-note"></dd>
+          </div>
+        </dl>
+      </section>
+      <section class="panel hazard-detail-card hazard-actions" id="hazard-actions" aria-labelledby="hazard-actions-title">
+        <h2 id="hazard-actions-title">Foreman actions</h2>
+        <button type="button" class="secondary-button" id="acknowledge-hazard">Acknowledge</button>
+        <button type="button" class="primary-button" id="resolve-hazard">Resolve</button>
+        <form id="resolve-hazard-form" hidden>
+          <label for="hazard-resolution-note">What was done?</label>
+          <textarea id="hazard-resolution-note" rows="3" maxlength="1000" required></textarea>
+          <button type="submit" class="primary-button" id="save-hazard-resolution">Save resolution</button>
+          <button type="button" class="hazard-detail-back" id="cancel-hazard-resolution">Cancel</button>
+        </form>
+      </section>
+      <section class="panel hazard-detail-card hazard-actions" id="hazard-resolution" hidden>
+        <h2 id="hazard-resolution-title" tabindex="-1">Resolution</h2>
+        <time id="hazard-resolution-time"></time>
+        <p id="hazard-resolution-text"></p>
+      </section>
+      <p id="hazard-action-message" role="status"></p>
+    </main>
+
+    <footer>
+      JORDAN &bull; Jobsite Oncoming Risk Detection &amp; Alert Network
+    </footer>
+  </div>
+</body>
+</html>
