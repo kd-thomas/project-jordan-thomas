@@ -23,7 +23,15 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>JORDAN reads your location once, only when you choose to add it to a check-in, a hazard report or an emergency answer, so your foreman knows where you are. JORDAN does not track you in the background.</string>
+	<string>JORDAN reads your location when you choose to add it to a check-in, a hazard report or an emergency answer, and, only if you turn on sharing, while you are checked in and JORDAN is open. Sharing stops when you check out. JORDAN does not track you in the background or off shift.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>If you turn on app lock, JORDAN uses Face ID to open.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>JORDAN uses the camera to scan a jobsite check-in code when you choose to.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>JORDAN uses the microphone only when you press the microphone button to speak a hazard description.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>JORDAN turns your spoken hazard description into text when you press the microphone button.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIBackgroundModes</key>

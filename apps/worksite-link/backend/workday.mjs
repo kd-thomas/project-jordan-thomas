@@ -90,7 +90,28 @@ const DEFAULT_SETTINGS = {
   weeklySummary: true,
   requireAdminMfa: false,
   timeZone: "America/New_York",
+  jurisdiction: "",
 };
+
+// Where the company works decides who enforces workplace safety rules.
+// Source: OSHA, https://www.osha.gov/stateplans (checked December 2026).
+// JORDAN shows this as a pointer, not legal advice.
+const US_STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VI VA WA WV WI WY".split(" ");
+const STATE_PLAN_ALL = new Set("AK AZ CA HI IN IA KY MD MI MN NV NM NC OR PR SC TN UT VT VA WA WY".split(" "));
+const STATE_PLAN_PUBLIC = new Set("CT IL ME MA NJ NY VI".split(" "));
+
+export function jurisdictionInfo(code) {
+  if (!code) return null;
+  const plan = STATE_PLAN_ALL.has(code) ? "state_plan" : STATE_PLAN_PUBLIC.has(code) ? "public_only" : "federal";
+  return {
+    code, plan,
+    summary: plan === "state_plan" ? "This state runs its own OSHA-approved State Plan for private employers. Its rules can be stricter than federal OSHA, and serious injuries are reported to the state program."
+      : plan === "public_only" ? "Federal OSHA covers private employers here. The state's own plan covers only state and local government workers."
+      : "Federal OSHA covers private employers here.",
+    link: "https://www.osha.gov/stateplans",
+    caution: "Check your state DOT's work-zone rules and your contracts too. This is a pointer, not legal advice.",
+  };
+}
 
 export function companySettings(raw) {
   const saved = parse(raw, {});
@@ -130,6 +151,7 @@ async function saveSettings(request, env, ctx) {
     weeklySummary: Boolean(input.weeklySummary),
     requireAdminMfa: Boolean(input.requireAdminMfa),
     timeZone: validTimeZone(input.timeZone),
+    jurisdiction: input.jurisdiction ? oneOf(String(input.jurisdiction).toUpperCase(), US_STATES, "State") : "",
   };
   if (settings.heatDangerF <= settings.heatCautionF) fail(400, "Heat danger must be above heat caution.");
   if (settings.requireAdminMfa) {
@@ -138,7 +160,7 @@ async function saveSettings(request, env, ctx) {
   }
   await run(env, "UPDATE companies SET settings = ? WHERE id = ?", JSON.stringify(settings), ctx.companyId);
   await audit(env.DB, ctx, "company.settings", "company", ctx.companyId);
-  return json({ settings });
+  return json({ settings, jurisdiction: jurisdictionInfo(settings.jurisdiction) });
 }
 
 // ---- Notification preferences ---------------------------------------------
@@ -873,7 +895,7 @@ async function ensureTalks(env, ctx) {
 async function listTalks(env, ctx) {
   requireCompany(ctx);
   await ensureTalks(env, ctx);
-  const list = await rows(env, "SELECT id, title, body, language, topic, updated_at AS updatedAt FROM talks WHERE company_id = ? AND archived_at IS NULL ORDER BY title", ctx.companyId);
+  const list = await rows(env, "SELECT id, title, body, language, topic, updated_at AS updatedAt, (quiz IS NOT NULL) AS hasQuiz FROM talks WHERE company_id = ? AND archived_at IS NULL ORDER BY title", ctx.companyId);
   return json({ talks: list });
 }
 
@@ -1010,7 +1032,7 @@ async function myTraining(env, ctx) {
   requireCompany(ctx);
   await applyTrainingRules(env, ctx);
   const list = await rows(env,
-    "SELECT a.id, a.talk_id AS talkId, t.title, t.body, a.due_at AS dueAt, a.completed_at AS completedAt, a.signature_name AS signatureName FROM training_assignments a " +
+    "SELECT a.id, a.talk_id AS talkId, t.title, t.body, a.due_at AS dueAt, a.completed_at AS completedAt, a.signature_name AS signatureName, (t.quiz IS NOT NULL) AS hasQuiz FROM training_assignments a " +
     "JOIN talks t ON t.id = a.talk_id WHERE a.company_id = ? AND a.user_id = ? ORDER BY a.completed_at IS NOT NULL, a.due_at", ctx.companyId, ctx.userId);
   const certs = await rows(env, "SELECT id, name, issuer, number, issued_on AS issuedOn, expires_on AS expiresOn, verified_at AS verifiedAt FROM certifications WHERE company_id = ? AND user_id = ? ORDER BY expires_on IS NULL, expires_on",
     ctx.companyId, ctx.userId);
@@ -2182,7 +2204,7 @@ export async function handleWorkday(request, env, url, ctx, path, method) {
   const post = method === "POST";
   const put = method === "PUT";
 
-  if (path === "/company/settings" && get) { requireCompany(ctx); return json({ settings: await settingsFor(env, ctx.companyId) }); }
+  if (path === "/company/settings" && get) { requireCompany(ctx); const settings = await settingsFor(env, ctx.companyId); return json({ settings, jurisdiction: jurisdictionInfo(settings.jurisdiction), states: US_STATES }); }
   if (path === "/company/settings" && put) return saveSettings(request, env, ctx);
   if (path === "/company/invitations" && get) return listInvitations(env, ctx);
   if (path === "/company/invitations" && post) return createInvitations(request, env, ctx);

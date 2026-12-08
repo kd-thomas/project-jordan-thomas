@@ -93,15 +93,97 @@ export async function download(path) {
   return name;
 }
 
+// ---- Encrypted storage on the phone -----------------------------------------
+//
+// Cached screens and the outbox are encrypted with AES-GCM before they are
+// written to storage. The key is created on the phone, kept in IndexedDB and
+// marked non-extractable, so a copy of the stored data alone cannot be read.
+// Reads come from memory, filled once at start-up (see ready).
+
+const ENC = "enc1:";
+const memory = new Map();
+let cryptoKey = null;
+let writes = Promise.resolve();
+
+function openKey() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB || !crypto?.subtle) return reject(new Error("unavailable"));
+    const open = indexedDB.open("jordan-keys", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("keys");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const get = db.transaction("keys").objectStore("keys").get("local");
+      get.onerror = () => reject(get.error);
+      get.onsuccess = async () => {
+        if (get.result) return resolve(get.result);
+        try {
+          const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+          const put = db.transaction("keys", "readwrite").objectStore("keys").put(key, "local");
+          put.onsuccess = () => resolve(key);
+          put.onerror = () => reject(put.error);
+        } catch (error) { reject(error); }
+      };
+    };
+  });
+}
+
+const toB64 = (bytes) => btoa(String.fromCharCode(...bytes));
+const fromB64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+async function seal(value) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, new TextEncoder().encode(JSON.stringify(value))));
+  const out = new Uint8Array(iv.length + data.length);
+  out.set(iv); out.set(data, iv.length);
+  let text = "";
+  for (let i = 0; i < out.length; i += 8190) text += toB64(out.subarray(i, i + 8190)); // 8190 is a multiple of 3: no padding mid-string.
+  return ENC + text;
+}
+
+async function unseal(raw) {
+  const bytes = fromB64(raw.slice(ENC.length));
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, cryptoKey, bytes.subarray(12));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+function persist(key, value) {
+  if (!cryptoKey) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} return; }
+  writes = writes.then(async () => {
+    if (memory.get(key) !== value) return; // A newer write is on its way.
+    try { localStorage.setItem(key, await seal(value)); } catch {}
+  });
+}
+function store(key, value) { memory.set(key, value); persist(key, value); }
+function stored(key) { return memory.has(key) ? memory.get(key) : null; }
+function drop(key) { memory.delete(key); try { localStorage.removeItem(key); } catch {} }
+
+// Resolves once stored data is loaded. Older plain copies are encrypted now.
+export const ready = (async () => {
+  try { cryptoKey = await openKey(); } catch { cryptoKey = null; }
+  let keys = [];
+  try { keys = Object.keys(localStorage).filter((k) => k === OUTBOX_KEY || k.startsWith(CACHE_PREFIX)); } catch {}
+  for (const key of keys) {
+    const raw = localStorage.getItem(key);
+    let value = null;
+    try { value = raw.startsWith(ENC) ? (cryptoKey ? await unseal(raw) : null) : JSON.parse(raw); } catch { value = null; }
+    if (value === null) { drop(key); continue; }
+    memory.set(key, value);
+    if (!raw.startsWith(ENC)) persist(key, value);
+  }
+})();
+export const storageEncrypted = () => Boolean(cryptoKey);
+
 // ---- Offline cache for reading -------------------------------------------
 
 export function remember(key, value) {
-  try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ savedAt: new Date().toISOString(), value })); } catch {}
+  store(CACHE_PREFIX + key, { savedAt: new Date().toISOString(), value });
 }
 export function recall(key) {
-  try { return JSON.parse(localStorage.getItem(CACHE_PREFIX + key)); } catch { return null; }
+  return stored(CACHE_PREFIX + key);
 }
 export function forgetAll() {
+  for (const key of [...memory.keys()]) drop(key);
   try {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith(CACHE_PREFIX) || key === OUTBOX_KEY) localStorage.removeItem(key);
@@ -125,10 +207,10 @@ export async function load(key, path) {
 // ---- Outbox ---------------------------------------------------------------
 
 function readOutbox() {
-  try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]"); } catch { return []; }
+  return stored(OUTBOX_KEY) ?? [];
 }
 function writeOutbox(items) {
-  try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(items)); } catch {}
+  store(OUTBOX_KEY, items);
   emit();
 }
 export function outbox() { return readOutbox(); }
@@ -149,6 +231,7 @@ export async function send(kind, method, path, body, label) {
 
 let flushing = false;
 export async function flush() {
+  await ready;
   if (flushing || !session.token) return;
   flushing = true;
   try {
@@ -158,8 +241,10 @@ export async function flush() {
         writeOutbox(readOutbox().filter((i) => i.id !== item.id));
       } catch (error) {
         if (error.status === 0) break; // Still offline.
-        // Refused by the server (for example a closed emergency): keep a record, stop retrying.
-        writeOutbox(readOutbox().map((i) => (i.id === item.id ? { ...i, failed: error.message } : i)));
+        // Refused by the server: keep a record, stop retrying. A 409 means
+        // someone changed the same record first (for example a foreman closed
+        // the emergency or resolved the hazard), so it is shown as a conflict.
+        writeOutbox(readOutbox().map((i) => (i.id === item.id ? { ...i, failed: error.message, conflict: error.status === 409, failedAt: new Date().toISOString() } : i)));
       }
     }
   } finally {
@@ -168,5 +253,7 @@ export async function flush() {
 }
 export function dropFailed(id) { writeOutbox(readOutbox().filter((i) => i.id !== id)); }
 
-setInterval(flush, 20000);
+setInterval(() => { if (!document.hidden) flush(); }, 20000);
+// After a restart the outbox is still on the phone: send it once loaded.
+ready.then(() => { emit(); flush(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) flush(); });

@@ -9,6 +9,7 @@
 import { api, send, download } from "./api.js";
 import { h, field, input, select, check, row, badge, empty, message, toast, submitter, when, ago, holdButton, currentPosition } from "./ui.js";
 import { t } from "./i18n.js";
+import { companyLinks, quizLinks, insightsExtras, verifyLogButton, reportLink } from "./company.js";
 
 let on, go, render, paint, screen, state, isSupervisor, jobsiteOptions, showMap, leaflet, scheduleRefresh;
 
@@ -85,8 +86,9 @@ export function registerWorkday(app) {
 
 // ---- Hub -----------------------------------------------------------------------
 
-function workHub() {
+async function workHub() {
   const sup = isSupervisor();
+  const extra = await companyLinks();
   const admin = state.me?.role === "admin";
   const link = (title, detail, href) => row({ title: t(title), detail: detail ? t(detail) : null, href: "#" + href });
   paint(screen({ title: t("Work") },
@@ -107,7 +109,8 @@ function workHub() {
       link("Toolbox talk library", null, "/talks"),
       link("Invite people", "Single invites or a spreadsheet import", "/team/invite"),
       admin ? link("Company settings", "Escalation, missing check-ins, weather limits, retention", "/settings") : null,
-      admin ? link("Activity log", "Who changed what, and when", "/audit") : null)) : null));
+      admin ? link("Activity log", "Who changed what, and when", "/audit") : null)) : null,
+    extra));
 }
 
 // ---- Schedule ------------------------------------------------------------------
@@ -511,7 +514,7 @@ async function editTalk(talkId) {
   const talk = talkId === "new" ? { title: "", body: "", language: "en" } : (await api.get("/talks")).talks.find((x) => x.id === talkId);
   if (!talk) return go("/talks");
   if (!isSupervisor()) {
-    return paint(screen({ title: talk.title, back: "/talks" }, h("div", { class: "plate" }, h("div", { class: "prose" }, talk.body))));
+    return paint(screen({ title: talk.title, back: "/talks" }, h("div", { class: "plate" }, h("div", { class: "prose" }, talk.body)), talk.hasQuiz ? quizLinks(talk.id) : null));
   }
   const form = h("form", { class: "plate" },
     field(t("Title"), input("title", { required: true, maxlength: 120, value: talk.title })),
@@ -520,6 +523,7 @@ async function editTalk(talkId) {
     h("button", { class: "btn block", type: "submit" }, t("Save talk")),
     talkId !== "new" ? h("div", { class: "row-actions", style: "margin-top:12px" },
       h("a", { class: "btn plain", href: "#/briefings/new?talk=" + talkId }, t("Use in a briefing")),
+      h("a", { class: "btn plain", href: "#/talks/" + talkId + "/quiz/edit" }, t("Knowledge check")),
       h("button", { class: "btn ghost", type: "button", style: "color:var(--plate-ink)", onClick: async () => { await api.put("/talks/" + talkId, { ...talk, archive: true }); go("/talks"); } }, t("Archive"))) : null);
   submitter(form, async (d) => { talkId === "new" ? await api.post("/talks", d) : await api.put("/talks/" + talkId, d); toast(t("Saved.")); go("/talks"); });
   paint(screen({ title: talkId === "new" ? t("Write a talk") : t("Edit talk"), back: "/talks" }, form));
@@ -541,6 +545,7 @@ async function trainingScreen() {
       return h("div", { class: "plate" }, h("p", { class: "sign-title" }, a.title),
         h("p", { class: "muted", style: "margin:0" }, a.completedAt ? t("Completed {time}", { time: when(a.completedAt) }) : a.dueAt ? t("Due {time}", { time: when(a.dueAt) }) : t("No due date")),
         body,
+        !a.completedAt && a.hasQuiz ? h("a", { class: "btn plain small", href: "#/talks/" + a.talkId + "/quiz?assignment=" + a.id, style: "margin-top:10px" }, t("Take the knowledge check")) : null,
         a.completedAt ? null : h("button", { class: "btn small", type: "button", style: "margin-top:10px", onClick: act(status, async () => {
           await api.post("/training/" + a.id + "/complete", { signatureName: signatureName() }); toast(t("Marked complete.")); render();
         }) }, t("I read and understood this")));
@@ -601,7 +606,7 @@ async function incidentsScreen() {
 }
 
 async function newIncident(params) {
-  const sites = await jobsiteOptions();
+  const [sites, cfg] = await Promise.all([jobsiteOptions(), api.get("/company/settings").catch(() => ({}))]);
   const form = h("form", { class: "plate" },
     field(t("What kind?"), select("type", [["vehicle_intrusion", t("Vehicle intrusion")], ["injury", t("Worker injury")], ["crash", t("Crash in or near the work zone")],
       ["property_damage", t("Property or equipment damage")], ["near_miss", t("Serious near miss")], ["environmental", t("Environmental release")], ["other", t("Other")]], params.get("type") || "vehicle_intrusion")),
@@ -618,6 +623,8 @@ async function newIncident(params) {
     go("/incidents/" + r.incident.id);
   });
   paint(screen({ title: t("Report an incident"), back: "/incidents", lead: t("If anyone is hurt or in danger, call 911 and follow your emergency procedure first.") },
+    isSupervisor() && cfg.jurisdiction ? h("details", { class: "plate", style: "margin-bottom:12px" }, h("summary", {}, t("Reporting rules in {state}", { state: cfg.jurisdiction.code })),
+      h("p", {}, t(cfg.jurisdiction.summary)), hint(t(cfg.jurisdiction.caution)), h("a", { href: cfg.jurisdiction.link, target: "_blank", rel: "noopener" }, t("OSHA State Plans"))) : null,
     h("a", { class: "btn stop block", href: "tel:911", style: "margin-bottom:14px" }, t("Call 911")), form));
 }
 
@@ -760,7 +767,8 @@ async function announcementsScreen() {
       h("div", { class: "prose" }, a.body),
       h("p", { class: "muted", style: "margin-bottom:0" }, [a.jobsiteName ?? t("Whole company"), a.author, when(a.createdAt), a.counts ? t("{a} of {b} confirmed", { a: a.counts.acknowledged, b: a.counts.audience }) : null].filter(Boolean).join(" · ")),
       a.needsMyAck ? h("button", { class: "btn small", type: "button", style: "margin-top:10px", onClick: act(status, async () => { await api.post("/announcements/" + a.id + "/ack"); render(); }) }, t("I read this"))
-        : a.acknowledgedAt ? hint(t("You confirmed {time}.", { time: when(a.acknowledgedAt) })) : null))) : empty(t("No announcements."))));
+        : a.acknowledgedAt ? hint(t("You confirmed {time}.", { time: when(a.acknowledgedAt) })) : null,
+      reportLink("announcement", a.id)))) : empty(t("No announcements."))));
 }
 
 async function newAnnouncement() {
@@ -828,20 +836,27 @@ async function insightsScreen(params) {
   if (!isSupervisor()) return go("/home");
   const days = Number(params.get("days") || 90);
   const site = params.get("site") || "";
+  const region = params.get("region") || "";
   const from = new Date(Date.now() - days * 864e5).toISOString();
-  const [a, sites] = await Promise.all([
-    api.get("/analytics?from=" + encodeURIComponent(from) + "&tz=" + new Date().getTimezoneOffset() + (site ? "&jobsiteId=" + site : "")),
+  const buildPath = (changes, replace = false) => {
+    const next = replace ? { days: 90, site: "", region: "", ...changes } : { days, site, region, ...changes };
+    return "/insights?days=" + next.days + "&site=" + (next.site || "") + "&region=" + (next.region || "");
+  };
+  const [a, sites, extras] = await Promise.all([
+    api.get("/analytics?from=" + encodeURIComponent(from) + "&tz=" + new Date().getTimezoneOffset() + (site ? "&jobsiteId=" + site : "") + (region ? "&orgUnitId=" + region : "")),
     jobsiteOptions(),
+    insightsExtras(params, buildPath),
   ]);
   const filters = h("div", { class: "grid-2" },
-    select("days", [["7", t("Last 7 days")], ["30", t("Last 30 days")], ["90", t("Last 90 days")], ["365", t("Last 12 months")]], String(days), { "aria-label": t("Period"), onChange: (e) => go("/insights?days=" + e.target.value + "&site=" + site) }),
-    select("site", [["", t("All jobsites")], ...sites.map((s) => [s.id, s.name])], site, { "aria-label": t("Jobsite"), onChange: (e) => go("/insights?days=" + days + "&site=" + e.target.value) }));
+    select("days", [["7", t("Last 7 days")], ["30", t("Last 30 days")], ["90", t("Last 90 days")], ["365", t("Last 12 months")]], String(days), { "aria-label": t("Period"), onChange: (e) => go(buildPath({ days: e.target.value })) }),
+    select("site", [["", t("All jobsites")], ...sites.map((s) => [s.id, s.name])], site, { "aria-label": t("Jobsite"), onChange: (e) => go(buildPath({ site: e.target.value })) }),
+    extras.regionPick);
   const pct = (n) => (n == null ? "–" : n + "%");
   const mapEl = h("div", { class: "map" });
   const exports = h("div", { class: "row-actions" }, ["hazards", "incidents", "alerts", "attendance", "checklists", "training"].map((kind) =>
     h("button", { class: "btn plain small", type: "button", onClick: async () => toast(t("Saved {name}", { name: await download("/exports/" + kind + ".csv?from=" + encodeURIComponent(from)) })) }, t(kind.replace(/^./, (c) => c.toUpperCase())))));
   paint(screen({ title: t("Insights"), back: "/work", wide: true, lead: t(a.caveat) },
-    filters,
+    filters, extras.block,
     a.attention.length ? section(t("Worth a look"), h("div", { class: "stack" }, a.attention.map((x) => h("div", { class: "warning-sign" },
       h("p", { class: "sign-title" }, x.jobsiteName), h("ul", { style: "margin:0" }, x.reasons.map((r) => h("li", {}, r))))))) : null,
     hint(t("These are reasons to look, not a safety rating.")),
@@ -884,7 +899,7 @@ async function insightsScreen(params) {
 
 async function settingsScreen() {
   if (state.me.role !== "admin") return go("/work");
-  const { settings: s } = await api.get("/company/settings");
+  const { settings: s, jurisdiction, states = [] } = await api.get("/company/settings");
   const num = (name, label, hintText, min, max) => field(label, input(name, { type: "number", min, max, required: true, value: s[name], inputmode: "numeric" }), hintText);
   const form = h("form", { class: "plate" },
     h("p", { class: "sign-title" }, t("Emergency escalation")),
@@ -898,6 +913,12 @@ async function settingsScreen() {
     h("p", { class: "sign-title" }, t("Privacy")),
     num("locationRetentionDays", t("Delete check-in and roll-call locations after this many days"), t("Times and names stay; only coordinates are removed."), 7, 730),
     check("weeklySummary", t("Send admins a weekly summary on Mondays"), s.weeklySummary),
+    h("p", { class: "sign-title" }, t("Company")),
+    field(t("Time zone"), select("timeZone", (Intl.supportedValuesOf?.("timeZone") ?? ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"]).filter((z) => z.startsWith("America/") || z.startsWith("Pacific/") || z === s.timeZone).map((z) => [z, z.replace(/_/g, " ")]), s.timeZone), t("Used for emergency contacts by shift and daily reminders.")),
+    field(t("Main state you work in"), select("jurisdiction", [["", t("Not set")], ...states.map((c) => [c, c])], s.jurisdiction),
+      jurisdiction ? t(jurisdiction.summary) : t("Used to point incident reporters to the right safety agency.")),
+    check("requireAdminMfa", t("Require two-step sign-in for every admin"), s.requireAdminMfa),
+    hint(t("Turn on two-step sign-in for yourself first, in Me, Security.")),
     h("button", { class: "btn block", type: "submit" }, t("Save settings")));
   submitter(form, async (d) => {
     await api.put("/company/settings", { ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) : v])) });
@@ -915,6 +936,7 @@ async function auditScreen(params) {
   const before = params.get("before");
   const { entries, next } = await api.get("/company/audit" + (before ? "?before=" + encodeURIComponent(before) : ""));
   paint(screen({ title: t("Activity log"), back: "/settings", lead: t("Changes people made in your company. Kept for audit; it cannot be edited.") },
+    before ? null : verifyLogButton(),
     entries.length ? h("div", { class: "list" }, entries.map((e) => row({ title: e.action.replace(/[._]/g, " "), detail: [e.userName ?? t("System or former member"), when(e.createdAt), e.entity].filter(Boolean).join(" · ") }))) : empty(t("Nothing yet.")),
     next ? h("a", { class: "btn plain block", href: "#/audit?before=" + encodeURIComponent(next), style: "margin-top:14px" }, t("Older")) : null));
 }

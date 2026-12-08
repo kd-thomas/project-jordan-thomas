@@ -4,10 +4,11 @@
 // procedures. It never shows a "you are safe" status: no alert received
 // does not mean no danger.
 
-import { api, session, net, onChange, load, send, outbox, flush, forgetAll, dropFailed, ApiError } from "./api.js";
-import { h, field, input, select, check, row, badge, empty, skeleton, message, toast, submitter, when, ago, holdButton, qrSvg, currentPosition, vibrate, alarm } from "./ui.js";
+import { api, session, net, onChange, load, send, outbox, flush, forgetAll, dropFailed, ApiError, ready } from "./api.js";
+import { h, field, input, select, check, row, badge, empty, skeleton, message, toast, submitter, when, ago, holdButton, qrSvg, currentPosition, vibrate, alarm, dictation } from "./ui.js";
 import { t, setLanguage, getLanguage } from "./i18n.js";
 import { registerWorkday, drawFeatures } from "./workday.js";
+import { registerCompany, needsSecondStep, locationSharingControl, stopLocationSharing, hazardExtras, siteRows, noticesBanner } from "./company.js";
 
 const SUPERVISORS = ["admin", "foreman"];
 const SEVERITY_LABEL = { low: "Low", medium: "Medium", high: "High", critical: "Critical" };
@@ -42,7 +43,7 @@ async function render() {
 
   if (!session.token) {
     if (path === "/join" && params.get("code")) { try { sessionStorage.setItem("jordan.pendingCode", params.get("code")); } catch {} }
-    if (!["/welcome", "/signin", "/register", "/help", "/limits"].includes(path)) return go("/welcome");
+    if (!["/welcome", "/signin", "/signin/code", "/register", "/help", "/limits", "/status"].includes(path)) return go("/welcome");
   } else if (!state.me) {
     try {
       state.me = await api.get("/me");
@@ -52,7 +53,7 @@ async function render() {
       return paint(screen({ title: "JORDAN", tabs: false }, message("error", error.message), h("button", { class: "btn", type: "button", onClick: () => { state.me = null; render(); } }, t("Try again"))));
     }
   }
-  if (session.token && !state.me?.companyId && !["/company", "/me", "/help", "/limits", "/join"].includes(path)) return go("/company");
+  if (session.token && !state.me?.companyId && !["/company", "/me", "/help", "/limits", "/join", "/status", "/support", "/me/security"].includes(path) && !path.startsWith("/platform") && !path.startsWith("/support/")) return go("/company");
 
   for (const route of routes) {
     const match = path.match(route.pattern);
@@ -118,7 +119,7 @@ function screen({ title, back, lead, tabs: showTabs = true, wide = false }, ...c
 onChange(() => {
   const strip = document.querySelector(".netbar");
   if (strip) strip.replaceWith(statusStrip());
-  if (!session.token && location.hash !== "#/welcome" && !location.hash.startsWith("#/signin")) {
+  if (!session.token && location.hash !== "#/welcome" && !location.hash.startsWith("#/signin") && !location.hash.startsWith("#/status")) {
     state.me = null;
     go("/signin");
   }
@@ -169,6 +170,7 @@ on(/^\/signin$/, () => {
     h("button", { class: "btn block big", type: "submit" }, t("Sign in")));
   submitter(form, async (data) => {
     const result = await api.login(data);
+    if (needsSecondStep(result)) return;
     session.set(result.token);
     state.me = null;
     afterSignIn();
@@ -245,6 +247,8 @@ on(/^\/home$/, async () => {
   const parts = [];
 
   if (stale) parts.push(message("error", t("Offline. Showing what JORDAN had at {time}.", { time: when(savedAt) })));
+  const notice = await noticesBanner();
+  if (notice) parts.push(notice);
 
   for (const emergency of home.emergencies) {
     parts.push(h("a", { class: "stop-sign", href: "#/emergency/" + emergency.id, style: "display:block;text-decoration:none" },
@@ -371,6 +375,7 @@ function checkinControl(home) {
     try {
       if (here) {
         const r = await send("checkout", "POST", "/check-out", {}, t("Check out"));
+        stopLocationSharing();
         toast(r.sent ? t("Checked out. Thanks for today.") : t("Saved. Check-out sends when you have signal."));
       } else {
         const location = document.getElementById("share-location")?.checked ? await currentPosition() : null;
@@ -387,6 +392,7 @@ function checkinControl(home) {
     here ? h("p", { class: "muted", style: "margin:0" }, t("Checked in at {time}.", { time: when(home.checkin.checkedInAt) })) : null,
     button,
     here ? null : h("label", { class: "check" }, h("input", { type: "checkbox", id: "share-location" }), h("span", {}, t("Add my location to this check-in (once, not tracked)"))),
+    here ? locationSharingControl(home) : h("a", { class: "btn ghost block", href: "#/check-in" }, t("Check in with a jobsite code")),
     status);
 }
 
@@ -435,7 +441,10 @@ on(/^\/report$/, async (params) => {
     check("happeningNow", t("Happening right now")),
     check("nearMiss", t("This was a near miss")),
     field(t("How serious?"), select("severity", severities.map((s) => [s, t(SEVERITY_LABEL[s])]), "medium")),
-    field(t("What happened and where?"), h("textarea", { name: "note", required: true, maxlength: 2000, placeholder: t("Example: barrel line knocked down at the taper, lane 2") })),
+    (() => {
+      const box = h("textarea", { name: "note", required: true, maxlength: 2000, placeholder: t("Example: barrel line knocked down at the taper, lane 2") });
+      return [field(t("What happened and where?"), box), dictation(box, { start: t("Speak"), stop: t("Stop"), failed: t("Could not hear that. Try again or type it."), denied: t("Microphone is off for JORDAN. Turn it on in your phone settings, or type it."), fallback: t("Tip: tap the microphone on your keyboard to speak instead of typing.") })];
+    })(),
     sites.length > 1 ? field(t("Jobsite"), select("jobsiteId", sites.map((s) => [s.id, s.name]), chosenSite)) : h("input", { type: "hidden", name: "jobsiteId", value: chosenSite }),
     h("div", { class: "row-actions", style: "align-items:center" }, locate, pin, location), pinMap,
     check("confidential", t("Keep my name from other workers (supervisors still see it)")),
@@ -540,6 +549,7 @@ on(/^\/hazards\/([a-f0-9-]{36})$/, async (hazardId) => {
       hazard.assignedName ? h("p", { class: "muted" }, t("Owner") + ": " + hazard.assignedName + (hazard.dueAt ? " · " + t("Due") + " " + when(hazard.dueAt) : "")) : null),
     assign,
     h("h2", {}, t("Actions")), actions,
+    await hazardExtras(hazard),
     h("h2", {}, t("History")),
     h("ol", { class: "timeline" }, events.map((e) => h("li", {}, h("strong", {}, t(e.type === "reported" ? "Reported" : e.type.replace(/^./, (c) => c.toUpperCase()))), " · ", e.userName, " · ", when(e.createdAt), e.note ? h("div", {}, e.note) : null)))));
 });
@@ -836,6 +846,7 @@ on(/^\/sites\/([a-f0-9-]{36})$/, async (siteId) => {
       row({ title: t("Safety documents"), href: "#/documents" }),
       isSupervisor() ? row({ title: t("Shift handoffs"), href: "#/sites/" + s.id + "/handoffs" }) : null,
       isSupervisor() ? row({ title: t("History"), detail: t("Everything recorded at this jobsite"), href: "#/sites/" + s.id + "/history" }) : null,
+      siteRows(s),
       isSupervisor() ? row({ title: t("Duplicate as a new jobsite"), detail: t("Copies details and drawn zones"), onClick: async () => { const r = await api.post("/jobsites/" + s.id + "/duplicate", {}); toast(t("Copy created.")); go("/sites/" + r.jobsite.id + "/edit"); } }) : null),
     h("div", { style: "margin-top:14px" }, checkinControl({ jobsite: s, checkin: state.home?.checkin }))));
   if (s.latitude != null) showMap(mapEl, s, false).then(async (map) => {
@@ -1101,12 +1112,15 @@ on(/^\/me$/, async () => {
       row({ title: t("Notifications"), detail: t("Choose which routine updates you get"), href: "#/me/notifications" }),
       row({ title: t("My attendance"), href: "#/me/attendance" }),
       row({ title: t("Training and certifications"), href: "#/training" }),
+      row({ title: t("Security"), detail: t("Two-step sign-in and app lock"), href: "#/me/security" }),
       row({ title: t("Signed-in devices"), detail: t("See and sign out other phones"), href: "#/me/devices" }),
       row({ title: t("Waiting to send"), detail: t("{n} items", { n: outbox().length }), href: "#/me/outbox" })),
     h("h2", {}, t("Help")),
     h("div", { class: "list" },
       row({ title: t("What JORDAN can and cannot do"), href: "#/limits" }),
       row({ title: t("Help and support"), href: "#/help" }),
+      row({ title: t("Help tickets"), detail: t("Ask JORDAN support and see replies"), href: "#/support" }),
+      row({ title: t("Service status"), href: "#/status" }),
       row({ title: t("Send feedback or report a bug"), href: "#/feedback" }),
       row({ title: t("What's new"), href: "#/releases" }),
       row({ title: t("Privacy Policy"), href: "/apps/jordan/privacy.html" }),
@@ -1132,7 +1146,7 @@ on(/^\/me\/outbox$/, () => {
     h("button", { class: "btn block", type: "button", style: "margin-bottom:14px", onClick: async () => { await flush(); render(); } }, t("Try sending now")),
     items.length ? h("div", { class: "list" }, items.map((i) => row({
       title: i.label,
-      detail: i.failed ? t("Not accepted: {reason}", { reason: i.failed }) : t("Saved {time}", { time: when(i.queuedAt) }),
+      detail: i.conflict ? t("Someone changed this first: {reason}", { reason: i.failed }) : i.failed ? t("Not accepted: {reason}", { reason: i.failed }) : t("Saved {time}", { time: when(i.queuedAt) }),
       badge: i.failed ? h("button", { class: "btn ghost small", type: "button", style: "color:var(--plate-ink)", onClick: () => { dropFailed(i.id); render(); } }, t("Remove")) : h("span"),
     }))) : empty(t("Nothing waiting. Everything has been sent."))));
 });
@@ -1191,8 +1205,9 @@ on(/^\/help$/, () => {
 // ---- Start --------------------------------------------------------------------------
 
 registerWorkday({ on, go, render, paint, screen, state, isSupervisor, jobsiteOptions, showMap, leaflet, scheduleRefresh });
+registerCompany({ on, go, render, paint, screen, state, isSupervisor, jobsiteOptions });
 launch();
-render();
+ready.then(render);
 setInterval(() => { if (!document.hidden) pollAlerts(); }, 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollAlerts(); flush(); } });
 window.JORDAN_APP = { go, render, state };

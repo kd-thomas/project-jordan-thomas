@@ -411,3 +411,20 @@ test("load: 300 workers answer one emergency at the same time; every answer land
   if (counted !== null) assert.equal(counted, 300);
   assert.ok(ms < 30000, "answered in " + ms + " ms");
 });
+
+test("jurisdiction: a state picks the right OSHA program; talks say when they have a knowledge check", async () => {
+  const t = setup();
+  const a = await t.company("Ana Admin", "Ana Paving");
+  const base = (await t.call("GET", "/company/settings", { token: a.admin.token })).data;
+  assert.equal(base.jurisdiction, null);
+  const save = async (code) => (await t.call("PUT", "/company/settings", { token: a.admin.token, body: { ...base.settings, jurisdiction: code } }));
+  assert.equal((await save("CA")).data.jurisdiction.plan, "state_plan");
+  assert.equal((await save("NY")).data.jurisdiction.plan, "public_only");
+  assert.equal((await save("oh")).data.jurisdiction.plan, "federal");
+  assert.equal((await save("ZZ")).status, 400);
+  const { talks } = (await t.call("GET", "/talks", { token: a.admin.token })).data;
+  await t.call("PUT", "/talks/" + talks[0].id + "/quiz", { token: a.admin.token, body: { questions: [{ question: "Who can stop work?", options: ["Only the foreman", "Anyone"], answer: 1 }] } });
+  const after = (await t.call("GET", "/talks", { token: a.admin.token })).data.talks;
+  assert.equal(after.find((x) => x.id === talks[0].id).hasQuiz, 1);
+  assert.equal(after.find((x) => x.id !== talks[0].id).hasQuiz, 0);
+});

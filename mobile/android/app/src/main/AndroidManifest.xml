@@ -40,11 +40,15 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Location is read once, while the app is open, when a worker adds it
-         to a check-in, hazard report or emergency answer. No background location. -->
+    <!-- Location is read while the app is open: when a worker adds it to a
+         check-in, hazard report or emergency answer, or while they are checked
+         in with sharing turned on. No background location. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Camera only for scanning a jobsite check-in code when the person chooses to. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

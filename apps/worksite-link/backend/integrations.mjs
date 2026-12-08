@@ -416,6 +416,7 @@ async function systemHealth(env, ctx) {
   const hooks = await one(env, "SELECT COUNT(*) AS total, SUM(failing_since IS NOT NULL) AS failing FROM webhooks WHERE company_id = ? AND active = 1", ctx.companyId);
   const dead = await one(env, "SELECT COUNT(*) AS n FROM webhook_deliveries WHERE company_id = ? AND status = 'dead' AND created_at > ?", ctx.companyId, day);
   const errors = await one(env, "SELECT COUNT(*) AS n FROM service_events WHERE kind = 'api.error' AND created_at > ?", day);
+  const slow = await one(env, "SELECT COUNT(*) AS n, MAX(duration_ms) AS worst FROM service_events WHERE kind = 'api.slow' AND created_at > ?", day);
   const devices = await one(env, "SELECT COUNT(*) AS n FROM devices d JOIN memberships m ON m.user_id = d.user_id WHERE m.company_id = ? AND m.status = 'active'", ctx.companyId);
   const lateMinutes = lastRun ? Math.round((Date.now() - Date.parse(lastRun.created_at)) / 6e4) : null;
   const checks = [
@@ -425,6 +426,7 @@ async function systemHealth(env, ctx) {
     { name: "Alert delivery (7 days)", ok: true, detail: alerts.receipts ? Math.round(((alerts.seen ?? 0) / alerts.receipts) * 100) + "% seen, " + Math.round(((alerts.acked ?? 0) / alerts.receipts) * 100) + "% confirmed" : "No alerts sent" },
     { name: "Webhooks", ok: !hooks.failing && !dead.n, detail: hooks.total ? hooks.total + " active, " + (hooks.failing ?? 0) + " failing, " + dead.n + " gave up today" : "None set up" },
     { name: "Service errors (24 hours, all companies)", ok: errors.n < 20, detail: errors.n + " errors" },
+    { name: "Slow requests (24 hours, all companies)", ok: slow.n < 50, detail: slow.n ? slow.n + " took over 1.5 s, slowest " + (slow.worst / 1000).toFixed(1) + " s" : "None" },
   ];
   return json({ checks, checkedAt: now() });
 }

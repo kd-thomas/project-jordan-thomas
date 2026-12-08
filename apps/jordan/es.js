@@ -1,5 +1,5 @@
 // Spanish translations, keyed by the English text in app.js.
-// Machine-drafted by Claude: have a native Spanish speaker who knows road work review before release.
+// Machine-drafted: have a native Spanish speaker who knows road work review before release.
 export const es = {
  " and ": " y ",
  "1. Create your account. 2. Enter your company's join code. 3. Check in when you arrive. 4. Report hazards with the orange button. 5. When an alert appears, read it and press I got this alert.": "1. Cree su cuenta. 2. Escriba el código de su empresa. 3. Registre su llegada al llegar. 4. Reporte peligros con el botón naranja. 5. Cuando aparezca una alerta, léala y oprima Recibí esta alerta.",

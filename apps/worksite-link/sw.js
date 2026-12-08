@@ -1,7 +1,11 @@
 // JORDAN service worker: keeps the app shell available with no signal.
 // Worksite data is never cached here. Pages keep their own copy of the
 // last brief they loaded and say when it is out of date.
-const CACHE = "jordan-shell-v2"; // Bump on every release so phones drop the old app files.
+// Map tiles someone has already looked at are kept so jobsite maps still
+// draw with no signal (up to TILE_LIMIT tiles, oldest dropped first).
+const CACHE = "jordan-shell-v3"; // Bump on every release so phones drop the old app files.
+const TILES = "jordan-tiles-v1";
+const TILE_LIMIT = 1500;
 const SHELL = [
   "/",
   "/worksite/",
@@ -12,6 +16,7 @@ const SHELL = [
   "/worksite/crew.js",
   "/apps/jordan/app.js",
   "/apps/jordan/workday.js",
+  "/apps/jordan/company.js",
   "/apps/jordan/api.js",
   "/apps/jordan/ui.js",
   "/apps/jordan/i18n.js",
@@ -40,7 +45,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    for (const key of await caches.keys()) if (key !== CACHE && key !== TILES) await caches.delete(key);
     await self.clients.claim();
   })());
 });
@@ -48,6 +53,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method === "GET" && /(^|\.)tile\.openstreetmap\.org$/.test(url.hostname)) {
+    event.respondWith(tile(request));
+    return;
+  }
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
@@ -76,3 +85,22 @@ self.addEventListener("fetch", (event) => {
     return cached || network;
   })());
 });
+
+// Network first so maps stay current; the saved tile when there is no signal.
+let tileWrites = 0;
+async function tile(request) {
+  const cache = await caches.open(TILES);
+  try {
+    const response = await fetch(request);
+    if (response.ok || response.type === "opaque") {
+      await cache.put(request, response.clone());
+      if (++tileWrites % 50 === 0) {
+        const keys = await cache.keys();
+        for (const old of keys.slice(0, Math.max(0, keys.length - TILE_LIMIT))) await cache.delete(old);
+      }
+    }
+    return response;
+  } catch {
+    return (await cache.match(request)) || Response.error();
+  }
+}

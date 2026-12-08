@@ -1374,7 +1374,21 @@ async function registerDevice(request, env, ctx) {
 
 // ---- Router -------------------------------------------------------------
 
+// Requests that take longer than this are recorded for the health screens.
+const SLOW_MS = 1500;
+
 export async function handlePlatform(request, env, url) {
+  const started = Date.now();
+  const response = await routePlatform(request, env, url);
+  const ms = Date.now() - started;
+  if (ms > SLOW_MS) {
+    const path = url.pathname.replace(/^\/api\/v1/, "").replace(/[0-9a-f-]{36}/g, ":id");
+    await recordServiceEvent(env, "api.slow", true, ms, request.method + " " + path).catch(() => {});
+  }
+  return response;
+}
+
+async function routePlatform(request, env, url) {
   const path = url.pathname.replace(/^\/api\/v1/, "");
   const method = request.method;
   const route = (pattern) => path.match(pattern);

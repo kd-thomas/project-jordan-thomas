@@ -211,3 +211,35 @@ export function alarm(severity) {
     }
   } catch {}
 }
+
+// Speak instead of type. Uses the phone's speech recognition where the
+// browser offers it; otherwise points to the keyboard's microphone key,
+// which every phone has. Nothing is recorded or sent to JORDAN as audio.
+export function dictation(textarea, labels) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) return h("p", { class: "hint" }, labels.fallback);
+  const status = h("span", { class: "hint", "aria-live": "polite" });
+  let listening = null;
+  const button = h("button", { class: "btn plain small", type: "button", "aria-pressed": "false" }, labels.start);
+  button.addEventListener("click", () => {
+    if (listening) { listening.stop(); return; }
+    const r = new Recognition();
+    r.lang = document.documentElement.lang === "es" ? "es-US" : "en-US";
+    r.interimResults = false;
+    r.continuous = false;
+    const before = textarea.value;
+    r.onresult = (e) => {
+      const said = [...e.results].map((x) => x[0].transcript).join(" ").trim();
+      textarea.value = (before ? before.trimEnd() + " " : "") + said;
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    r.onerror = (e) => { status.textContent = e.error === "not-allowed" ? labels.denied : labels.failed; };
+    r.onend = () => { listening = null; button.textContent = labels.start; button.setAttribute("aria-pressed", "false"); };
+    listening = r;
+    button.textContent = labels.stop;
+    button.setAttribute("aria-pressed", "true");
+    status.textContent = "";
+    r.start();
+  });
+  return h("div", { class: "row-actions" }, button, status);
+}
