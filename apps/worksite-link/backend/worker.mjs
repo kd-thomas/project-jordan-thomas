@@ -1,3 +1,5 @@
+import { handlePlatform, runAutomations } from "./platform.mjs";
+
 const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const fieldLimits = {
   name: 100,
@@ -238,6 +240,9 @@ const worksiteFiles = new Set(["app.js", "styles.css", "crew.js", "crew.html"]);
 
 function assetPath(pathname, searchParams) {
   if (pathname === "/" || pathname === "/index.html") {
+    return "/apps/jordan/index.html";
+  }
+  if (pathname === "/preview/" || pathname === "/preview") {
     return worksiteDirectory + "/preview.html";
   }
   if (pathname === "/worksite/") {
@@ -247,6 +252,9 @@ function assetPath(pathname, searchParams) {
   if (pathname === "/crew" || pathname === "/crew.html") {
     return worksiteDirectory + "/crew.html";
   }
+  if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
+    return worksiteDirectory + pathname;
+  }
 
   const file = pathname.replace(/^\/(?:worksite\/)?/, "");
   if (worksiteFiles.has(file)) return worksiteDirectory + "/" + file;
@@ -254,25 +262,88 @@ function assetPath(pathname, searchParams) {
   return pathname;
 }
 
+// The iOS and Android apps load their pages from the device and call the
+// hosted API from these origins.
+const appOrigins = new Set(["capacitor://localhost", "https://localhost", "http://localhost"]);
+
+function withHeaders(response, request) {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "no-referrer");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
+  if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "SAMEORIGIN");
+  const origin = request.headers.get("Origin");
+  if (origin && appOrigins.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Vary", "Origin");
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+function preflight(request) {
+  const origin = request.headers.get("Origin");
+  if (!origin || !appOrigins.has(origin)) return new Response(null, { status: 403 });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Access-Control-Max-Age": "86400",
+      Vary: "Origin",
+    },
+  });
+}
+
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const { pathname } = url;
-
-    if (["/worksite", worksiteDirectory, worksiteDirectory + "/",
-      worksiteDirectory + "/index.html"].includes(pathname)) {
-      url.pathname = "/worksite/";
-      return Response.redirect(url, 307);
-    }
-    if (!pathname.startsWith("/api/")) {
-      url.pathname = assetPath(pathname, url.searchParams);
-      return env.ASSETS.fetch(new Request(url, request));
-    }
-
-    try {
-      return await handleApi(request, env.DB, pathname);
-    } catch {
-      return error("Could not reach the worksite service. Try again.", 500);
-    }
+    if (request.method === "OPTIONS") return preflight(request);
+    return withHeaders(await route(request, env), request);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runAutomations(env, new Date(event.scheduledTime)));
   },
 };
+
+// App links: let iOS and Android open JORDAN links in the app. Both need
+// values from Kay's developer accounts, set as Worker variables.
+function appLinks(pathname, env) {
+  if (pathname === "/.well-known/apple-app-site-association" && env.APPLE_TEAM_ID) {
+    return Response.json({
+      applinks: { details: [{ appIDs: [env.APPLE_TEAM_ID + ".com.projectjordanthomas.jordan"], components: [{ "/": "/*" }] }] },
+    });
+  }
+  if (pathname === "/.well-known/assetlinks.json" && env.ANDROID_CERT_SHA256) {
+    return Response.json([{
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: { namespace: "android_app", package_name: "com.projectjordanthomas.jordan", sha256_cert_fingerprints: env.ANDROID_CERT_SHA256.split(",") },
+    }]);
+  }
+  return null;
+}
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  if (pathname.startsWith("/.well-known/")) return appLinks(pathname, env) ?? new Response("Not found", { status: 404 });
+
+  if (["/worksite", worksiteDirectory, worksiteDirectory + "/",
+    worksiteDirectory + "/index.html"].includes(pathname)) {
+    url.pathname = "/worksite/";
+    return Response.redirect(url, 307);
+  }
+  if (!pathname.startsWith("/api/")) {
+    url.pathname = assetPath(pathname, url.searchParams);
+    return env.ASSETS.fetch(new Request(url, request));
+  }
+
+  if (pathname.startsWith("/api/v1/")) return handlePlatform(request, env, url);
+
+  try {
+    return await handleApi(request, env.DB, pathname);
+  } catch {
+    return error("Could not reach the worksite service. Try again.", 500);
+  }
+}
+
+export { route, assetPath };

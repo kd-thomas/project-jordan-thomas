@@ -145,7 +145,7 @@ function fillForm(data) {
 }
 
 async function requestWorksite(path, options) {
-  const response = await fetch(path, options);
+  const response = await fetch(JORDAN.api(path), options);
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {
     throw new Error(result?.error || "Could not reach the worksite service. Try again.");
@@ -340,9 +340,9 @@ reportsSegment.addEventListener("click", () => showWorksiteSection(true));
 detailsSegment.addEventListener("click", () => showWorksiteSection(false));
 
 function showLinks(worksiteName) {
-  const crewLink = new URL("crew.html", window.location.href);
+  const crewLink = JORDAN.publicUrl("/worksite/crew.html");
   crewLink.searchParams.set("id", worksiteId);
-  const editorLink = new URL(".", window.location.href);
+  const editorLink = JORDAN.publicUrl("/worksite/");
   editorLink.hash = new URLSearchParams({ id: worksiteId, key: editKey });
 
   shareUrl.value = crewLink.href;

@@ -251,7 +251,7 @@ if (report.id) {
 
     incidentWorkZone.textContent =
       report.workZone ||
-      "I-70 Eastbound";
+      "SR-99 Northbound";
 
   }
 
@@ -363,7 +363,7 @@ if (liveIncidentPill) {
  * No one has acknowledged:
  * 0 / 6
  *
- * Kay acknowledges the worker alert:
+ * Sam acknowledges the worker alert:
  * 1 / 6
  *
  * Foreman marks the entire crew briefed:
@@ -424,11 +424,11 @@ function renderCrewState() {
 
 
   /*
-   * Kay Thomas is the only real worker
+   * Sam Rivera is the only real worker
    * operating in this prototype.
    *
    * Until the foreman manually briefs
-   * the full crew, only Kay should be
+   * the full crew, only Sam should be
    * shown as acknowledged.
    */
 
@@ -451,7 +451,7 @@ function renderCrewState() {
           report.acknowledgedBy
         ) &&
         report.acknowledgedBy.includes(
-          "Kay Thomas"
+          "Sam Rivera"
         ) &&
         index === 0
       ) {

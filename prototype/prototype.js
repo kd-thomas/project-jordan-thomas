@@ -725,7 +725,7 @@ function createReport() {
       "24-117",
 
     workZone:
-      "I-70 Eastbound",
+      "SR-99 Northbound",
 
     crew:
       "Crew A",
@@ -734,7 +734,7 @@ function createReport() {
       "Work-zone GPS",
 
     reporter:
-      "Kay Thomas",
+      "Sam Rivera",
 
     status:
       selectedUrgency === "active"
