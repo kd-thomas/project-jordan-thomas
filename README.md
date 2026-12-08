@@ -104,7 +104,7 @@ flowchart LR
 
     B["🚧 PHASE 2<br/><b>MVP</b><br/>Built in code<br/>Worker, foreman and<br/>Safety Ops app<br/>Not yet in app stores"]:::current
 
-    C["PHASE 3<br/><b>RISK INTELLIGENCE</b><br/>Early tools built<br/>Patterns & trends<br/>Corrective actions"]:::future
+    C["PHASE 3<br/><b>RISK INTELLIGENCE</b><br/>Built in code<br/>Patterns & trends<br/>Company platform"]:::future
 
     D["PHASE 4<br/><b>OHIO PILOT</b><br/>Real road crews<br/>Field testing<br/>Worker feedback"]:::future
 
@@ -208,7 +208,9 @@ Planned capabilities include:
 
 Individual field observations should become **situational awareness**.
 
-**Early tools are already built:** hazard, near-miss, incident and vehicle-intrusion trends, time-of-day patterns, a map of where reports were made, open hazard tracking, corrective-action history and exports. They count what happened and show reasons to look closer. They do not give anyone a safety score.
+**Built in code:** hazard, near-miss, incident and vehicle-intrusion trends, time-of-day patterns, a map of where reports were made, open hazard tracking, corrective-action history with linked fixes, region filters and saved views, incident rates per 200,000 hours once enough hours are recorded, and exports. They count what happened and show reasons to look closer. They do not give anyone a safety score.
+
+The company platform around it is built in code too: two-step sign-in and app lock, company setup, regions and contractors, custom roles, temporary access, QR check-in, emergency contacts by shift, opt-in location sharing on shift with restricted-area warnings, knowledge checks on toolbox talks, search, moderation, a tamper-evident activity log, read-only API keys, signed webhooks, a public work-zone feed in the national WZDx format, support tickets and a service status page.
 
 ---
 
@@ -313,11 +315,13 @@ A report should go somewhere.
 | iPhone and Android app projects | ✅ Built in code, not yet submitted to the stores |
 | Hosting, store accounts, legal review | ⏳ Needs setup |
 | Testing with a real crew | ⏳ Ohio pilot |
-| Risk intelligence | 🚧 Early tools built |
+| Risk intelligence | ✅ Built in code |
+| Company platform, integrations and work-zone feed | ✅ Built in code |
+| Spanish for every app screen | ✅ Built in code, needs review by a native speaker |
 | Ohio pilot | ⏳ Planned |
 | Connected work-zone integrations | 🔭 Future |
 
-Out of 632 requirements, 440 are built in code, 74 are in development, 65 need setup, and 53 need field validation with real hardware or crews. See the [requirements tracker](docs/jordan-requirements-tracker.md).
+Out of 632 requirements, 505 are built in code, 74 need setup (accounts, storage, legal review and similar), and 53 need field validation with real hardware or crews. None are left only in development. See the [requirements tracker](docs/jordan-requirements-tracker.md).
 
 ---
 
@@ -371,6 +375,10 @@ project-jordan-thomas/
 │   └── video/
 │
 ├── docs/
+│   ├── api.md                       ← API keys, webhooks, work-zone feed
+│   ├── admin-guide.md               ← for company admins
+│   ├── onboarding.md                ← first week with a crew
+│   ├── operations.md                ← deploys, monitoring, recovery
 │   └── jordan-requirements-tracker.md
 │
 ├── index.html

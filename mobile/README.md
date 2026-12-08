@@ -30,7 +30,7 @@ cd apps/worksite-link/backend
 npx wrangler d1 migrations apply jordan-worksite-link-local --local
 npx wrangler dev
 # open http://localhost:8787  (old phone preview: http://localhost:8787/preview/)
-node --test 'test/*.test.mjs'   # 26 API tests
+node --test 'test/*.test.mjs'   # 38 API tests
 ```
 
 ## Setup steps before release, in order
@@ -42,7 +42,14 @@ node --test 'test/*.test.mjs'   # 26 API tests
    npx wrangler d1 create jordan-production      # paste the id into wrangler.toml [env.production]
    npx wrangler d1 migrations apply jordan-production --env production --remote
    npx wrangler deploy --env production          # serves https://app.projectjordanthomas.com
+   openssl rand -base64 32 | npx wrangler secret put MFA_KEY --env production
    ```
+   `MFA_KEY` encrypts the secrets behind two-step sign-in. Set it before anyone
+   turns two-step sign-in on, and never change it afterwards (people would have
+   to set it up again). Do the same for staging with `jordan-staging` and
+   `--env staging`. To deploy from GitHub instead, add the `CLOUDFLARE_API_TOKEN`
+   and `CLOUDFLARE_ACCOUNT_ID` repository secrets and run the **JORDAN deploy**
+   workflow (see `docs/operations.md`).
    Map tiles: OpenStreetMap's free tiles are not meant for production app
    traffic. Pick a tile provider (for example MapTiler or Stadia Maps) and swap
    the tile URL in `apps/jordan/app.js` and `apps/worksite-link/app.js`.
@@ -52,6 +59,8 @@ node --test 'test/*.test.mjs'   # 26 API tests
 3. **Apple.** Enroll in the Apple Developer Program as an organization (needs a
    D-U-N-S number, $99 a year). On a Mac: `cd mobile && npm install && npm run sync && npm run open:ios`.
    In Xcode set your Team, then add the *Push Notifications* capability.
+   Face ID app lock, the camera (QR check-in) and speech (voice-to-text) already
+   have their permission texts in `Info.plist`.
 4. **Google.** Create a Google Play developer account as an organization ($25 once).
    Organization accounts skip the 12-tester, 14-day closed test that new
    personal accounts must run. `npm run open:android`, then

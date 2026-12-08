@@ -9,6 +9,9 @@ This file is the GitHub entry point to that page. It also points to the detailed
 - **Public roadmap:** [projectjordanthomas.com/roadmap.html](https://projectjordanthomas.com/roadmap.html)
 - **Every requirement and its status:** [docs/jordan-requirements-tracker.md](docs/jordan-requirements-tracker.md)
 - **How the app is built and released:** [mobile/README.md](mobile/README.md)
+- **For company admins:** [docs/admin-guide.md](docs/admin-guide.md) and [docs/onboarding.md](docs/onboarding.md)
+- **For developers connecting other systems:** [docs/api.md](docs/api.md)
+- **Running the service:** [docs/operations.md](docs/operations.md)
 
 ---
 
@@ -20,9 +23,11 @@ This file is the GitHub entry point to that page. It also points to the detailed
 |---|---|
 | 01 · Foundation | ✅ Complete |
 | 02 · JORDAN MVP | 🚧 Current. The app is built in code. It is not in the App Store or Google Play yet, and no real crew has used it yet. |
-| 03 · Risk Intelligence | 🚧 Early tools built (patterns, trends, open hazards, corrective-action history, exports) |
+| 03 · Risk Intelligence | ✅ Built in code (patterns, trends, region filters, saved views, linked corrective actions, incident rates, exports) |
 | 04 · Ohio Pilot | ⏳ Planned |
-| 05 · Connected Work Zones | 🔭 Future |
+| 05 · Connected Work Zones | 🔭 Future. First step built: a public work-zone feed in the national WZDx format, plus read-only API keys and webhooks for partners |
+
+Every one of the 632 requirements is now either built in code, waiting on setup, or waiting on field validation. None is left only in development.
 
 ### What "built" means here
 
@@ -40,7 +45,8 @@ These are waiting on accounts, service providers, funding or legal review:
 - Apple and Google developer accounts and store listings
 - push notifications (built, but switched off until set up)
 - email and text message delivery (invites, password resets)
-- photo and file storage
+- photo and file storage (and the before-and-after photos, upload retries and virus scanning that depend on it)
+- the staging and production Cloudflare databases, and the deploy token for the release workflow
 - final privacy policy and terms, reviewed by a lawyer
 - review of the starter checklists and toolbox talks by a safety professional
 

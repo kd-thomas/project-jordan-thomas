@@ -9,7 +9,7 @@ This is the working checklist behind the [public roadmap](https://projectjordant
 
 Nothing safety-critical is marked Built unless it actually works. Two standing rules apply everywhere: JORDAN never shows a "you are safe" status because no alert arrived, and JORDAN supports barriers, traffic control and emergency procedures rather than replacing them.
 
-**Totals (632 items):** Built 440 · In development 74 · Needs setup 65 · Needs field validation 53
+**Totals (632 items):** Built 505 · In development 0 · Needs setup 74 · Needs field validation 53
 
 ### Automations
 
@@ -49,8 +49,8 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Passwordless authentication option | **Needs setup** | Needs an email provider for sign-in links. |
 | Email and phone verification | **Needs setup** | Needs email and SMS providers. |
 | Forgot/reset password | **Needs setup** | Needs an email provider. Today: support resets access. |
-| Biometric sign-in | **In development** |  |
-| Multi-factor authentication | **In development** |  |
+| Biometric sign-in | **Built** | App lock with Face ID, Touch ID, fingerprint or the phone passcode, turned on in Me, Security. Safety alerts still show over the lock, and the lock screen keeps a 911 button. Needs testing on real phones. |
+| Multi-factor authentication | **Built** | Authenticator-app codes (TOTP) with 10 one-time recovery codes. Secrets are encrypted with the service's MFA_KEY. |
 | Secure session management | **Built** | Random 256-bit tokens stored hashed, 30-day sliding expiry. |
 | Role-based access control | **Built** | Admin, foreman, worker. Enforced on the server; tested. |
 | Multiple company memberships | **Built** |  |
@@ -66,18 +66,18 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Company setup wizard | **In development** |  |
-| Company profile and branding | **In development** |  |
-| Organization hierarchy | **In development** |  |
-| Departments and divisions | **In development** |  |
-| Multiple offices and regions | **In development** |  |
+| Company setup wizard | **Built** | Six steps with progress: details, first jobsite, invite, crew, emergency contacts, safety settings. |
+| Company profile and branding | **Built** | Legal name, phone, address, website, brand color and logo for printouts. Safety colors in the app never change. |
+| Organization hierarchy | **Built** | Regions, offices, divisions and departments, nested. |
+| Departments and divisions | **Built** |  |
+| Multiple offices and regions | **Built** | Jobsites and people can be placed in a region; Insights filters by region. |
 | Bulk employee import via CSV | **Built** | Paste or upload a CSV of names, emails and roles; creates invitations. |
 | Employee directory | **Built** | Team screen. |
 | Employee invitation tracking | **Built** | Invitations list shows pending, used and expired; admins can cancel. |
 | Employee activation and deactivation | **Built** | Deactivated people lose access immediately. |
-| Contractor and subcontractor management | **In development** |  |
-| Temporary and seasonal worker access | **In development** |  |
-| Custom roles and permissions | **In development** |  |
+| Contractor and subcontractor management | **Built** | Contractor companies with contacts and insurance expiry; admins are told 30 days before it lapses. People can be linked to a contractor. |
+| Temporary and seasonal worker access | **Built** | Access end date per person; access stops on that date and records stay. Admins are told 3 days before. |
+| Custom roles and permissions | **Built** | Custom roles add 12 named permissions to a base role. Reporting hazards, stopping work and roll call can never be removed. |
 | Supervisor assignments | **Built** | Foreman per crew. |
 | Company safety policies | **Built** | Stored as documents in the safety document library with versions and acknowledgments. |
 | Company-wide notification settings | **Built** | Weekly summary on/off and escalation settings. Safety alerts can never be turned off. |
@@ -96,7 +96,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Interactive jobsite map | **Built** | OpenStreetMap tiles. A paid tile provider is needed for production traffic (needs setup). |
 | Custom jobsite boundaries | **Built** | Draw the work zone outline on the map. |
 | Geofenced work zones | **Built** | Check-ins with a location are marked inside or outside the drawn zone. No background tracking. |
-| Linear roadway and highway work zones | **In development** | Can be drawn as a polygon or line today; mile-marker and lane-aware zones are in development. |
+| Linear roadway and highway work zones | **Built** | Route, direction, start and end mile markers, total and closed lanes and work-zone speed limit per jobsite, plus drawn lines and zones. |
 | Multiple active work areas | **Built** | A jobsite can have several zone shapes. |
 | Lane closure documentation | **Built** | Text field per jobsite. |
 | Traffic direction and roadway information | **Built** | Text field per jobsite. |
@@ -135,7 +135,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Multi-jobsite assignments | **Built** | A person can be on several crews; check-in decides today's site. |
 | Shift handoffs | **Built** | Handoff note and open items per jobsite. |
 | Worker check-in and check-out | **Built** | Works offline; sends when signal returns. |
-| QR-code jobsite check-in | **In development** |  |
+| QR-code jobsite check-in | **Built** | Printable QR code per jobsite, replaceable at any time. Scan in the app where the phone supports it, with the camera app, or type the code. |
 | Optional location-assisted check-in | **Built** | Location attached once, only if the worker ticks the box. |
 | Manual attendance correction | **Built** | Foreman can mark someone here or checked out; marked as corrected. |
 | Real-time crew accountability roster | **Built** | Refreshes every 20 seconds while open. |
@@ -219,17 +219,17 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Automatic timestamp | **Built** | Time the report was made on the phone, even if sent later. |
 | GPS-assisted report location | **Built** | Optional, once. |
 | Manual map pin placement | **Built** | Place on map when reporting. |
-| Photo and video attachments | **Needs setup** | Needs a Cloudflare R2 storage bucket; code is in development. |
-| Optional voice-to-text descriptions | **In development** |  |
-| Anonymous or confidential reporting option | **Built** | Confidential: hidden from other workers, visible to supervisors. Fully anonymous reporting is in development. |
+| Photo and video attachments | **Needs setup** | Needs a Cloudflare R2 storage bucket; the upload code comes with it. |
+| Optional voice-to-text descriptions | **Built** | Microphone button on hazard reports where the phone offers speech recognition; otherwise the keyboard's own microphone. JORDAN receives only text. |
+| Anonymous or confidential reporting option | **Built** | Confidential: hidden from other workers, visible to supervisors. Fully anonymous reporting is not built yet. |
 | Offline report creation | **Built** |  |
-| Duplicate report identification | **Built** | The same report sent twice is stored once. Spotting two people reporting the same hazard is in development. |
+| Duplicate report identification | **Built** | The same report sent twice is stored once. Spotting two people reporting the same hazard is not built yet. |
 | Immediate supervisor routing | **Built** | High, critical or happening-now reports notify supervisors at once. |
 | Report status tracking | **Built** | Open → acknowledged → in progress → resolved → verified. |
 | Worker follow-up notifications | **Built** | Reporter is told when their report is acknowledged, resolved, verified or reopened. |
 | Hazard assignment and ownership | **Built** |  |
 | Corrective action deadlines | **Built** |  |
-| Before-and-after evidence | **In development** | Depends on photo attachments. |
+| Before-and-after evidence | **Needs setup** | Needs photo storage (a Cloudflare R2 bucket). Written before-and-after notes work today. |
 | Resolution verification | **Built** |  |
 | Hazard reopening | **Built** |  |
 | Complete report audit trail | **Built** | Every action with who and when. |
@@ -288,7 +288,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Missing worker escalation | **Built** | Unanswered emergency alerts escalate to supervisors after 3 minutes. |
 | Emergency incident timeline | **Built** | Built from the record of alerts, receipts, roll call and actions. |
 | Emergency command ownership | **Built** | A supervisor takes charge; everyone sees who is in command. |
-| Shift-aware emergency contact routing | **In development** |  |
+| Shift-aware emergency contact routing | **Built** | Contacts by jobsite with days and hours (overnight shifts included) in the company time zone; whoever is on duty is listed first. |
 | Controlled emergency closure | **Built** | Supervisor note required; must confirm anyone needing help is cared for. |
 | Authorized return-to-work approval | **Built** | Closing an emergency requires a supervisor to state whether work may resume. |
 | Post-incident review | **Built** | Opens an incident record from the emergency. |
@@ -336,33 +336,33 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Electronic signatures | **Built** | Typed-name signature with time. |
 | Training assignments | **Built** |  |
 | Training completion tracking | **Built** |  |
-| Short knowledge assessments | **In development** |  |
+| Short knowledge assessments | **Built** | Up to 10 questions per toolbox talk with a pass mark. Training cannot be marked complete until the check is passed. Answers stay hidden from workers. |
 | Certification and qualification records | **Built** |  |
 | Certification expiration reminders | **Built** | 30 days before and on expiry, to the holder and admins. |
 | Training document uploads | **Needs setup** | Needs file storage. |
 | Role-based training requirements | **Built** | Rules assign a talk to everyone with a role. |
 | Training history export | **Built** | CSV. |
-| Multilingual safety content | **In development** | The newer workday screens and starter content are English only for now. The core screens have Spanish. |
+| Multilingual safety content | **Built** | All app screens and the starter toolbox talks are in English and Spanish. Starter checklist templates are English. Spanish was machine-drafted and needs review by a native speaker who knows road work. |
 
 ## 12. Work-zone mapping & location intelligence [Core]
 
 | Item | Status | Notes |
 | --- | --- | --- |
 | Interactive active-jobsite map | **Built** |  |
-| Roadway-aligned work zones | **In development** | Zones can follow the road when drawn by hand; automatic road alignment is in development. |
+| Roadway-aligned work zones | **Needs setup** | Zones can follow the road when drawn by hand. Automatic snapping to the road needs a road-network data service. |
 | Work-zone polygons and boundaries | **Built** |  |
 | Hazard markers | **Built** |  |
 | Emergency assembly point markers | **Built** |  |
 | Restricted area visualization | **Built** |  |
 | Traffic-control device locations | **Built** | Device points on the zone map. |
-| Worker location sharing during authorized shifts | **In development** | Deliberately not built yet. Needs a product decision and Google Play background-location review. |
+| Worker location sharing during authorized shifts | **Built** | Opt-in by the worker, only while checked in and while the app is open, about once a minute. Never off shift. Background sharing with the screen off is not built and would need Google Play and App Store review. |
 | Location permission management | **Built** | Location is asked for only when the person chooses to attach it; app works without it. |
-| Automatic end-of-shift tracking termination | **In development** | Applies once shift location sharing exists. |
+| Automatic end-of-shift tracking termination | **Built** | Sharing stops at check-out, on the server and on the phone. |
 | Location accuracy indicators | **Built** |  |
 | Last-updated timestamps | **Built** |  |
-| Geofence entry and exit events | **In development** | Inside/outside is recorded at check-in only. Continuous entry/exit needs background location (a product decision still to make). |
-| Geofence breach notifications | **In development** |  |
-| Offline site map access where supported | **In development** | Site details work offline; map tiles do not. |
+| Geofence entry and exit events | **Built** | Entering and leaving the drawn work zone and restricted areas are recorded while sharing is on. Accuracy depends on the phone's GPS (field validation). |
+| Geofence breach notifications | **Built** | Entering a restricted area alerts the worker and their foreman. |
+| Offline site map access where supported | **Built** | Map tiles already viewed are kept on the phone (up to 1,500) where the phone supports service workers. |
 | Location data retention controls | **Built** | Coordinates are cleared after the company's retention period. |
 | Map filters and layers | **Built** | Zone, restricted, buffer, staging, route and device layers. |
 | Explicit degraded-location status | **Built** | 'Location unavailable' messages; reports still work without location. |
@@ -464,7 +464,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Assign responsible owners | **Built** |  |
 | Set deadlines | **Built** |  |
 | Priority and severity levels | **Built** |  |
-| Task dependencies | **In development** |  |
+| Task dependencies | **Built** | A corrective action can wait on other fixes; it cannot be closed until they are fixed. Loops are refused. |
 | Overdue action reminders | **Built** | Owner and supervisors notified once when overdue. |
 | Escalation of unresolved hazards | **Built** | Overdue items go to supervisors. |
 | Resolution evidence | **Built** | Written resolution note required. Photo evidence needs storage (needs setup). |
@@ -484,12 +484,12 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Safety message broadcasts | **Built** |  |
 | Report-specific comments | **Built** |  |
 | Corrective action discussions | **Built** | Comments on the report. |
-| Mention and assignment notifications | **Built** | Assignment notifications. Mentions are in development. |
+| Mention and assignment notifications | **Built** | Assignment notifications. Mentions are not built yet. |
 | Required announcement acknowledgments | **Built** |  |
 | Shift handoff notes | **Built** |  |
 | Safety bulletin distribution | **Built** | Announcements marked as safety bulletins. |
 | Communication history | **Built** | Alert history and report timelines. |
-| Abuse reporting and moderation controls | **In development** |  |
+| Abuse reporting and moderation controls | **Built** | Anyone can report a hazard note or announcement; admins hide, dismiss or restore. Hiding a hazard note never hides the hazard. |
 | Restricted communication permissions | **Built** | Only supervisors can send alerts. |
 
 ## 19. Safety Operations web dashboard [Core]
@@ -507,13 +507,13 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Inspection completion monitoring | **Built** |  |
 | Training compliance monitoring | **Built** |  |
 | Incident management workspace | **Built** |  |
-| Company and regional filtering | **In development** | Filter by jobsite works; regions are in development. |
+| Company and regional filtering | **Built** | Insights filters by jobsite and region. |
 | Historical trend views | **Built** | By week. |
-| Global search | **In development** |  |
-| Custom saved views | **In development** |  |
+| Global search | **Built** | Jobsites, hazards, documents, toolbox talks; people, crews and incidents for supervisors. Workers only find their own reports; restricted incidents only for admins. |
+| Custom saved views | **Built** | Save Insights filters by name; supervisors can share them. |
 | Role-based dashboard access | **Built** | Supervisors only. |
 | Drill-down from metrics to source records | **Built** | Links to roster, hazards, roll call, alerts. |
-| System and integration health overview | **In development** |  |
+| System and integration health overview | **Built** | Admin System health screen: scheduled jobs, push, weather, alert delivery, webhooks, errors and slow requests. |
 
 ## 20. Analytics & safety intelligence [Core]
 
@@ -532,10 +532,10 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Alert delivery performance | **Built** | In-app receipts. Push delivery stats wait on push setup. |
 | Inspection completion rates | **Built** |  |
 | Training completion rates | **Built** |  |
-| Exposure-adjusted incident metrics where data permits | **In development** | Needs hours worked data. |
+| Exposure-adjusted incident metrics where data permits | **Built** | Incidents per 200,000 checked-in hours once 2,000 hours exist; reports per 1,000 hours once 200 exist. |
 | Data completeness indicators | **Built** |  |
 | Configurable date filters | **Built** |  |
-| Jobsite and region comparisons | **Built** | By jobsite; regions in development. |
+| Jobsite and region comparisons | **Built** | By jobsite and by region. |
 | Weekly and monthly safety summaries | **Built** | Weekly in-app summary to admins. Email delivery needs an email provider. |
 | CSV and PDF reporting | **Built** | CSV downloads; PDF through print. |
 | Scheduled report distribution | **Needs setup** | Needs an email provider. |
@@ -558,7 +558,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Audit-ready activity history | **Built** | Activity log screen and exports. |
 | OSHA recordkeeping support where applicable | **Needs setup** | A recordable flag exists. Real OSHA support needs legal and safety review. |
 | Regulatory report exports | **Built** | CSV exports. Format needs review by a safety professional. |
-| Jurisdiction-specific configuration | **In development** |  |
+| Jurisdiction-specific configuration | **Built** | Company time zone and state. The state sets which OSHA program applies (federal or an OSHA-approved State Plan, per osha.gov) and incident reporters see it. State DOT rules are not encoded; legal review applies. |
 | Legal hold and evidence preservation | **Built** |  |
 | Restricted access to medical and injury records | **Built** |  |
 
@@ -566,47 +566,47 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Authenticated JORDAN API | **Built** | Used by the app. Not yet offered to outside integrators. |
-| API documentation | **In development** |  |
-| Scoped integration credentials | **In development** |  |
-| Webhook subscriptions | **In development** |  |
-| Webhook delivery history | **In development** |  |
-| Webhook retries and failure handling | **In development** |  |
+| Authenticated JORDAN API | **Built** | Used by the app. Outside systems use read-only API keys (docs/api.md). |
+| API documentation | **Built** | docs/api.md: keys, scopes, endpoints, webhooks, signature checking, retries, the work-zone feed. |
+| Scoped integration credentials | **Built** | Read-only API keys with five scopes, stored hashed, optional expiry. |
+| Webhook subscriptions | **Built** | Six events, https only, private-network addresses refused, signed with HMAC-SHA256. Injury and restricted incidents are never sent. |
+| Webhook delivery history | **Built** | Every delivery with status, error and attempts, kept 30 days. |
+| Webhook retries and failure handling | **Built** | Retries after 1, 5, 30, 120 and 720 minutes, then marked gave up and admins are told. Manual retry. |
 | Weather provider integration | **Built** | US National Weather Service (free, no key). A commercial provider for lightning and non-US sites needs setup. |
 | Mapping provider integration | **Built** | OpenStreetMap. Production use needs a tile provider account. |
 | Push notification services | **Needs setup** |  |
 | SMS delivery provider | **Needs setup** |  |
 | External sensor ingestion API | **Needs field validation** | Needs validated sensor hardware first. |
-| Integration configuration dashboard | **In development** |  |
-| Integration health monitoring | **In development** |  |
+| Integration configuration dashboard | **Built** | Work, Integrations. |
+| Integration health monitoring | **Built** | Each webhook shows healthy or failing; failures appear in System health. |
 | Rate limiting | **Built** | Sign-in, registration and join attempts: 10 a minute per IP in production. |
-| Credential rotation | **In development** |  |
-| Sandbox environment | **In development** |  |
-| Integration audit logs | **In development** |  |
-| Future DOT and navigation partner interfaces | **In development** |  |
+| Credential rotation | **Built** | Replace an API key or a webhook secret; the old one stops at once. |
+| Sandbox environment | **Built** | Test keys return fixed sample data; a separate staging service is configured for trying releases. |
+| Integration audit logs | **Built** | Every API key read and every key or webhook change is in the activity log. |
+| Future DOT and navigation partner interfaces | **Built** | Public work-zone feed in the national WZDx 4.2 format, per company, for jobsites a supervisor chooses to publish. Partner sign-up is a business step. |
 
 ## 23. Offline operation & resilience [Safety-critical]
 
 | Item | Status | Notes |
 | --- | --- | --- |
 | Offline access to current shift details | **Built** | Last loaded home screen and site details. |
-| Offline access to emergency procedures | **Built** | 'What JORDAN can and cannot do' and Call 911 work offline; site emergency procedure documents are in development. |
+| Offline access to emergency procedures | **Built** | 'What JORDAN can and cannot do' and Call 911 work offline; site emergency plan documents need a signal for now. |
 | Offline access to cached site information | **Built** |  |
 | Offline hazard reporting | **Built** |  |
 | Offline checklist completion | **Built** |  |
 | Local draft preservation | **Built** | Unsent reports, check-ins and roll-call answers stay on the phone. |
-| Encrypted local data storage | **In development** |  |
+| Encrypted local data storage | **Built** | Cached screens and the outbox are encrypted with AES-GCM using a key that cannot be exported from the phone's browser storage. The phone's own encryption also applies. |
 | Automatic synchronization | **Built** | Every 20 seconds and on reconnect. |
 | Manual synchronization option | **Built** | 'Try sending now'. |
-| Conflict resolution | **In development** | Hazard workflow rejects stale actions; general conflict handling is in development. |
+| Conflict resolution | **Built** | Hazard actions refuse stale changes; queued items someone already changed are shown as conflicts with the reason, never silently retried. |
 | Duplicate submission prevention | **Built** | Report ids made on the phone. |
-| Attachment upload retries | **In development** |  |
+| Attachment upload retries | **Needs setup** | Depends on photo storage (Cloudflare R2). The outbox already retries everything else. |
 | Visible pending synchronization status | **Built** |  |
 | Network loss warnings | **Built** |  |
 | Clear distinction between queued and transmitted alerts | **Built** | Queued items say 'not sent yet'; declaring an emergency without signal says plainly the crew was NOT alerted. |
 | Recovery after application restart | **Built** | Outbox survives restarts. |
-| Recovery after device restart where supported | **In development** |  |
-| Battery-efficient background operation | **In development** |  |
+| Recovery after device restart where supported | **Built** | The encrypted outbox survives a restart and sends on the next launch. |
+| Battery-efficient background operation | **Built** | No background polling or location: refresh and location updates pause when the app is hidden; location updates at most once a minute. |
 | Explicit degraded safety capability indicators | **Built** | 'Alerts only while open' indicator and the limits page. |
 
 ## 24. UI, UX & accessibility [Core]
@@ -621,7 +621,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Professional interactive dashboards | **Built** | Foreman home and Safety operations. |
 | Responsive mobile layouts | **Built** |  |
 | Tablet-compatible layouts | **Built** |  |
-| Responsive desktop web portal | **Built** | Same app, wider layout; a dedicated portal is in development. |
+| Responsive desktop web portal | **Built** | Same app, wider layout; a separate desktop portal is not planned before launch. |
 | Light and dark appearance | **Built** | Road (dark) and Sunlight (light, high contrast). |
 | Outdoor high-contrast interface | **Built** |  |
 | Large glove-friendly touch targets | **Built** | 56–64 px. |
@@ -650,21 +650,21 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Server-side authorization | **Built** |  |
 | Strict company data isolation | **Built** | Every query scoped by the session's company; tested. |
 | Least-privilege access | **Built** | Workers cannot see join codes, emails or roll-call locations. |
-| Administrative MFA | **In development** |  |
+| Administrative MFA | **Built** | Companies can require two-step sign-in for every admin; admins without it are limited to non-admin actions until they turn it on. |
 | Secure invitation tokens | **Built** | Random join codes, rotatable. |
 | Session expiration and revocation | **Built** |  |
 | Protection against common web and API attacks | **Built** | Parameterized SQL, no HTML injection, CORS limited to the app, security headers. Needs an independent review. |
 | API abuse protection | **Built** | Rate limits on sign-in and join. |
-| Secure attachment handling | **In development** |  |
-| Malware scanning for uploads | **In development** |  |
+| Secure attachment handling | **Needs setup** | Depends on photo storage (Cloudflare R2). |
+| Malware scanning for uploads | **Needs setup** | Depends on photo storage and a scanning service. |
 | Sensitive information redaction in logs | **Built** | Server logs record only the path and error message. |
 | Location consent and disclosure | **Built** |  |
 | On-duty location collection limits | **Built** | Location only when the person attaches it. |
 | Employee data visibility controls | **Built** | By role. |
-| Data export and deletion workflows | **Built** | Deletion built; export in development. |
+| Data export and deletion workflows | **Built** | In-app account deletion, and admins export all company data as JSON. |
 | Data retention and deletion policies | **Built** | Location retention and account deletion are built. The written policy needs legal review. |
-| Tamper-evident audit records | **In development** |  |
-| Dependency vulnerability scanning | **In development** |  |
+| Tamper-evident audit records | **Built** | Each activity log entry is chained to the one before with SHA-256; admins can check the chain in the app. |
+| Dependency vulnerability scanning | **Built** | Dependabot weekly, and npm audit on every push and every Monday. |
 | Security incident response plan | **Needs setup** |  |
 | Independent security assessment | **Needs setup** | Hire an outside tester. |
 | Backup restoration verification | **Needs setup** | D1 Time Travel restores; a restore drill is still to be run. |
@@ -676,32 +676,32 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Production API service | **Needs setup** | Built and deployable; needs the production Cloudflare setup and domain. |
 | Production relational database | **Needs setup** | Cloudflare D1; to be created at deploy. |
 | Database migrations | **Built** | Five ordered migrations. |
-| Geospatial data support | **In development** |  |
-| Secure object storage | **In development** |  |
+| Geospatial data support | **Built** | Points, lines and polygons for zones, restricted areas and routes; GeoJSON (WZDx) output. |
+| Secure object storage | **Needs setup** | Needs a Cloudflare R2 bucket for photos and files. |
 | Background job processing | **Built** | Cron every 5 minutes for escalations and overdue actions. |
 | Real-time event delivery | **Built** | Polling every 15 seconds while the app is open. Push comes once push accounts are set up. |
 | Push notification infrastructure | **Needs setup** |  |
 | Durable alert event processing | **Built** | Alerts and receipts are stored before anything is sent. |
 | Idempotent event handling | **Built** | Reports, check-ins, acknowledgments and roll calls are safe to resend. |
-| Retry queues | **In development** |  |
-| Dead-letter queues | **In development** |  |
+| Retry queues | **Built** | Push and webhook deliveries retry on a schedule. |
+| Dead-letter queues | **Built** | Jobs and deliveries that keep failing are kept as gave up, shown to admins and staff, and can be retried. |
 | Automated database backups | **Built** | D1 Time Travel keeps 30 days of point-in-time history (verify on the Cloudflare plan). |
-| Disaster recovery procedures | **In development** |  |
+| Disaster recovery procedures | **Built** | docs/operations.md: point-in-time restore, weekly exports, recovery targets, rebuild steps. A restore drill is still to be run. |
 | Development environment | **Built** | wrangler dev with a local database. |
-| Staging environment | **In development** |  |
+| Staging environment | **Needs setup** | Configured in wrangler.toml; needs its Cloudflare database created. |
 | Production environment | **Needs setup** | Config written; ready to deploy. |
-| CI/CD deployment pipelines | **In development** |  |
-| Infrastructure monitoring | **In development** |  |
-| Application error tracking | **Built** | Cloudflare Workers observability logs. A dedicated error tracker is in development. |
-| Centralized logging | **In development** |  |
-| Alert delivery monitoring | **In development** |  |
-| Database performance monitoring | **In development** |  |
+| CI/CD deployment pipelines | **Needs setup** | Tests run on every push; a deploy workflow (staging, then production) is written and needs the Cloudflare token added as a GitHub secret. |
+| Infrastructure monitoring | **Built** | Cloudflare Workers observability on; System health and the staff portal. Outside uptime alerts need setup. |
+| Application error tracking | **Built** | Cloudflare Workers observability logs. API errors and slow requests are recorded as service events; a dedicated error tracker is not set up. |
+| Centralized logging | **Built** | Cloudflare Workers Logs plus recorded service events (errors, slow requests, scheduled runs) kept 30 days. |
+| Alert delivery monitoring | **Built** | Seen and confirmed rates for the last 7 days in System health. |
+| Database performance monitoring | **Built** | Requests slower than 1.5 s are recorded; Cloudflare D1 metrics show slow queries. |
 | Service health endpoints | **Built** | /api/v1/health. |
-| Capacity and load testing | **In development** |  |
+| Capacity and load testing | **Built** | Automated test with 300 workers answering one roll call at once. A test at real scale on staging is still to be run. |
 | Feature flags | **Built** | PUSH_ENABLED switch only. |
 | Deployment rollback | **Built** | Cloudflare keeps prior Worker versions for rollback. |
-| Service status page | **In development** |  |
-| Operational incident response procedures | **In development** |  |
+| Service status page | **Built** | Public status page and API: running, slow or outage, scheduled jobs on time, notices. It never describes jobsite conditions. |
+| Operational incident response procedures | **Built** | docs/operations.md: severity levels, steps, notices, roll back, review. |
 
 ## 27. Billing & commercial operations [Core / phased]
 
@@ -731,19 +731,19 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Getting started guides | **Built** |  |
 | Worker onboarding tutorials | **Built** | Text steps. |
 | Foreman onboarding tutorials | **Built** | Text steps. |
-| Company administrator documentation | **In development** |  |
+| Company administrator documentation | **Built** | docs/admin-guide.md. |
 | Emergency feature limitations documentation | **Built** | 'What JORDAN can and cannot do'. |
 | Contact support workflow | **Needs setup** | Support page built; support email to be added. |
 | Bug reporting | **Built** | In-app feedback. |
 | Feature request submission | **Built** |  |
-| Support ticket tracking | **In development** |  |
+| Support ticket tracking | **Built** | In-app help tickets with replies and optional diagnostics; staff answer from the staff portal. |
 | Diagnostic information sharing with consent | **Built** | Only sent if the person ticks the box. |
-| Internal JORDAN administration portal | **In development** |  |
-| Company provisioning tools | **In development** |  |
-| Restricted and audited support access | **In development** |  |
-| Platform incident announcements | **In development** |  |
+| Internal JORDAN administration portal | **Built** | Staff-only portal: companies, tickets, notices, service events, jobs that gave up. |
+| Company provisioning tools | **Built** | Staff create a company and a one-time admin invitation. |
+| Restricted and audited support access | **Built** | Staff see a company only while its admin allows it (up to 3 days); every look is in the company's activity log. |
+| Platform incident announcements | **Built** | Service notices show as a banner in every company's app and on the status page. |
 | Release notes | **Built** |  |
-| Customer onboarding materials | **In development** |  |
+| Customer onboarding materials | **Built** | docs/onboarding.md: first-week plan and day-one toolbox talk. |
 | Pilot feedback collection | **Built** |  |
 
 ## 29. Testing & safety assurance [Launch blocker]
@@ -773,7 +773,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Force-closed app testing | **Needs field validation** |  |
 | Alert latency and delivery testing | **Needs field validation** |  |
 | False-positive and missed-detection evaluation | **Needs field validation** |  |
-| Simultaneous emergency load testing | **In development** |  |
+| Simultaneous emergency load testing | **Built** | 300 simultaneous roll-call answers, each recorded exactly once. Real-network testing is field validation. |
 | Security penetration testing | **Needs setup** |  |
 | Disaster recovery drills | **Needs setup** |  |
 | Controlled jobsite pilot | **Needs field validation** |  |
