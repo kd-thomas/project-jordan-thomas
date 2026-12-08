@@ -1831,7 +1831,9 @@ export function weatherIndicators(hours, settings) {
 async function fetchWeather(env, lat, lng) {
   const get = env.WEATHER_FETCH ?? fetch;
   const request = async (target) => {
-    const response = await get(target, { headers: NWS_HEADERS });
+    let response;
+    try { response = await get(target, { headers: NWS_HEADERS }); }
+    catch { throw new Error("The weather service could not be reached. Check conditions yourself and follow your site plan."); }
     if (response.status === 404) throw new Error("Weather is only available for US locations.");
     if (!response.ok) throw new Error("The weather service answered " + response.status + ".");
     return response.json();

@@ -1,7 +1,7 @@
 // JORDAN service worker: keeps the app shell available with no signal.
 // Worksite data is never cached here. Pages keep their own copy of the
 // last brief they loaded and say when it is out of date.
-const CACHE = "jordan-shell-v1";
+const CACHE = "jordan-shell-v2"; // Bump on every release so phones drop the old app files.
 const SHELL = [
   "/",
   "/worksite/",
@@ -10,6 +10,14 @@ const SHELL = [
   "/worksite/styles.css",
   "/worksite/app.js",
   "/worksite/crew.js",
+  "/apps/jordan/app.js",
+  "/apps/jordan/workday.js",
+  "/apps/jordan/api.js",
+  "/apps/jordan/ui.js",
+  "/apps/jordan/i18n.js",
+  "/apps/jordan/es.js",
+  "/apps/jordan/native.js",
+  "/apps/jordan/app.css",
   "/apps/worksite-link/config.js",
   "/apps/worksite-link/preview.js",
   "/apps/worksite-link/preview.css",

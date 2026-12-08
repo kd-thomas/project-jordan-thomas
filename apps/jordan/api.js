@@ -71,6 +71,28 @@ export const api = {
   login: (body) => request("POST", "/auth/login", { ...body, device: deviceLabel() }),
 };
 
+// Downloads a CSV or JSON export with the session token and hands it to the
+// share sheet on phones, or saves it in a browser.
+export async function download(path) {
+  const response = await fetch(window.JORDAN.api("/api/v1" + path), { headers: { Authorization: "Bearer " + session.token } })
+    .catch(() => { throw new ApiError(0, "No connection to JORDAN. Check your signal."); });
+  if (!response.ok) throw new ApiError(response.status, (await response.json().catch(() => null))?.error || "Export failed.");
+  const name = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] || "jordan-export";
+  const blob = await response.blob();
+  const file = new File([blob], name, { type: blob.type });
+  if (window.JORDAN?.isNative && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file], title: name }).catch(() => {});
+    return name;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return name;
+}
+
 // ---- Offline cache for reading -------------------------------------------
 
 export function remember(key, value) {
