@@ -27,7 +27,7 @@ async function loadWorksite() {
   let details;
   if (worksiteId !== null) {
     try {
-      const response = await fetch("/api/worksites/" + encodeURIComponent(worksiteId));
+      const response = await fetch(JORDAN.api("/api/worksites/" + encodeURIComponent(worksiteId)));
       if (!response.ok) throw new Error();
       ({ details } = await response.json());
       const loadedAt = new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date());
@@ -127,7 +127,7 @@ hazardForm.addEventListener("submit", async (event) => {
   controls.forEach((control) => { control.disabled = true; });
   hazardMessage.textContent = "Submitting report…";
   try {
-    const response = await fetch("/api/worksites/" + encodeURIComponent(worksiteId) + "/hazard-reports", {
+    const response = await fetch(JORDAN.api("/api/worksites/" + encodeURIComponent(worksiteId) + "/hazard-reports"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(report),

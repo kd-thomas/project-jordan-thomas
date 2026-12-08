@@ -64,7 +64,7 @@ const JordanState = (() => {
 
       workZone:
         data.workZone ||
-        "I-70 Eastbound",
+        "SR-99 Northbound",
 
       crew:
         data.crew ||
@@ -76,7 +76,7 @@ const JordanState = (() => {
 
       reporter:
         data.reporter ||
-        "Kay Thomas",
+        "Sam Rivera",
 
       timestamp:
         data.timestamp ||
@@ -129,7 +129,7 @@ const JordanState = (() => {
     return saveReport(report);
   }
 
-  function acknowledgeWorker(workerName = "Kay Thomas") {
+  function acknowledgeWorker(workerName = "Sam Rivera") {
     const report = getReport();
 
     if (!report.id) {

@@ -154,7 +154,7 @@ function parseEditorLink(value) {
   } catch {
     return null;
   }
-  if (url.origin !== window.location.origin ||
+  if (!JORDAN.trustedOrigins.includes(url.origin) ||
       !["/", "/index.html", "/worksite", "/worksite/"].includes(url.pathname)) return null;
 
   const params = new URLSearchParams(url.hash.slice(1));
@@ -164,7 +164,7 @@ function parseEditorLink(value) {
 }
 
 function editorPath(editor) {
-  const query = "/worksite/?panel=editor";
+  const query = JORDAN.page("editor");
   return editor ? query + "#" + new URLSearchParams(editor) : query;
 }
 
@@ -358,7 +358,7 @@ get("arrival-form").addEventListener("submit", (event) => {
   const url = new URL(get("arrival-url").value);
   const isCrewPath = ["/crew", "/crew.html", "/worksite/crew.html", "/apps/worksite-link/crew.html"].includes(url.pathname);
   const snapshot = new URLSearchParams(url.hash.slice(1));
-  if (url.origin !== window.location.origin ||
+  if (!JORDAN.trustedOrigins.includes(url.origin) ||
       !isCrewPath || !(url.searchParams.has("id") || snapshot.has("name"))) {
     get("arrival-error").textContent = "Paste a crew arrival link from this preview.";
     get("arrival-error").hidden = false;

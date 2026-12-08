@@ -3,7 +3,13 @@
    asphalt ground, reflective sign panels, highway-style type,
    blue guide signs for information and actions, orange warning
    diamonds for hazards only. */
-@import url("https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800;900&family=DotGothic16&display=swap");
+/* Fonts ship with the app so it works offline and makes no third-party requests. */
+@font-face { font-family: "Overpass"; font-style: normal; font-weight: 500; font-display: swap; src: url("/apps/worksite-link/vendor/fonts/overpass-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Overpass"; font-style: normal; font-weight: 600; font-display: swap; src: url("/apps/worksite-link/vendor/fonts/overpass-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Overpass"; font-style: normal; font-weight: 700; font-display: swap; src: url("/apps/worksite-link/vendor/fonts/overpass-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Overpass"; font-style: normal; font-weight: 800; font-display: swap; src: url("/apps/worksite-link/vendor/fonts/overpass-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Overpass"; font-style: normal; font-weight: 900; font-display: swap; src: url("/apps/worksite-link/vendor/fonts/overpass-latin-900-normal.woff2") format("woff2"); }
+@font-face { font-family: "DotGothic16"; font-style: normal; font-weight: 400; font-display: swap; src: url("/apps/worksite-link/vendor/fonts/dotgothic16-latin-400-normal.woff2") format("woff2"); }
 
 :root {
   color-scheme: dark;

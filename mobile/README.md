@@ -1,0 +1,72 @@
+# JORDAN mobile app: build and release guide
+
+The app lives in `apps/jordan` (screens) and `apps/worksite-link/backend` (the
+Cloudflare Worker and database). This folder wraps it for the App Store and
+Google Play with [Capacitor](https://capacitorjs.com). The same app also runs as
+an installable web app at the service address.
+
+## What is in this patch
+
+- `apps/jordan/` the app: sign-in, companies and join codes, roles, jobsites,
+  crews, check-in and roster, hazard reports with corrective actions, alerts
+  with acknowledgments, emergencies with roll call, updates inbox, safety
+  operations overview, offline outbox, English and Spanish, Road and Sunlight
+  appearances, privacy policy, terms and support pages.
+- `apps/worksite-link/backend/` API (`platform.mjs`), migrations 0004 and 0005,
+  automations on a 5-minute schedule, production config, and tests.
+- `mobile/` Capacitor 8 project with `ios/` and `android/` ready to open in Xcode
+  and Android Studio, icons and splash screens from the approved J mark.
+- `docs/jordan-requirements-tracker.md` every requirement and its status.
+
+## Run it on your computer (Codespaces works)
+
+```sh
+cd apps/worksite-link/backend
+npx wrangler d1 migrations apply jordan-worksite-link-local --local
+npx wrangler dev
+# open http://localhost:8787  (old phone preview: http://localhost:8787/preview/)
+node --test test/            # 14 API test groups
+```
+
+## Steps only Kay can do, in order
+
+1. **Cloudflare.** Add `projectjordanthomas.com` to your Cloudflare account if it
+   is not there. Then:
+   ```sh
+   cd apps/worksite-link/backend
+   npx wrangler d1 create jordan-production      # paste the id into wrangler.toml [env.production]
+   npx wrangler d1 migrations apply jordan-production --env production --remote
+   npx wrangler deploy --env production          # serves https://app.projectjordanthomas.com
+   ```
+   Map tiles: OpenStreetMap's free tiles are not meant for production app
+   traffic. Pick a tile provider (for example MapTiler or Stadia Maps) and swap
+   the tile URL in `apps/jordan/app.js` and `apps/worksite-link/app.js`.
+2. **Legal pages.** Fill every `[KAY: ...]` blank in `apps/jordan/privacy.html`,
+   `terms.html` and `support.html` (organization name, contact email, retention
+   period, governing law), and have a lawyer review them.
+3. **Apple.** Enroll in the Apple Developer Program as an organization (needs a
+   D-U-N-S number, $99 a year). On a Mac: `cd mobile && npm install && npm run sync && npm run open:ios`.
+   In Xcode set your Team, then add the *Push Notifications* capability.
+4. **Google.** Create a Google Play developer account as an organization ($25 once).
+   Organization accounts skip the 12-tester, 14-day closed test that new
+   personal accounts must run. `npm run open:android`, then
+   *Build → Generate Signed App Bundle* and keep the upload key safe.
+5. **Push alerts.** Create a Firebase project, add the Android app
+   (`com.projectjordanthomas.jordan`), put `google-services.json` in
+   `mobile/android/app/`, create an APNs key in Apple Developer and upload it to
+   Firebase. The server-side sender (`env.PUSH`) is the next build step; then
+   set `PUSH_ENABLED = true` in `apps/worksite-link/config.js`. Until then
+   alerts arrive only while the app is open, and the app says so.
+6. **App links.** After signing exists, set Worker variables `APPLE_TEAM_ID` and
+   `ANDROID_CERT_SHA256` so join links open in the app.
+7. **Store listings.** Use `mobile/STORE.md` for copy, privacy answers and the
+   reviewer account. Take screenshots from the production build.
+8. **Testing before release.** TestFlight and a Play internal test on real
+   phones, then a small pilot with one crew. Run `npm run check:ship`; it fails
+   until steps 1, 2 and 5 are done.
+
+## Updating the app
+
+Change files in `apps/jordan`, then `cd mobile && npm run sync`. Web users get
+changes as soon as you deploy the Worker. Store users get them in the next store
+build, because the screens are bundled in the app.

@@ -1,0 +1,13 @@
+/* Plain reading pages: privacy, terms, support. */
+body { margin: 0; background: #fff; color: #111418; font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 22px 64px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+header img { width: 40px; height: 40px; }
+h1 { font-size: 2rem; line-height: 1.15; margin: 16px 0 4px; }
+h2 { font-size: 1.2rem; margin: 32px 0 8px; }
+.updated { color: #3e4652; margin-top: 0; }
+.note { padding: 12px 16px; border-left: 6px solid #c8102e; background: #fdf0f2; }
+.kay { background: #fff2c9; padding: 0 4px; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+th, td { border: 1px solid #c9d2de; padding: 8px; text-align: left; vertical-align: top; }
+a { color: #0b56c4; }

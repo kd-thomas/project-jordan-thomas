@@ -2,6 +2,7 @@
 !/apps/
 /apps/*
 !/apps/worksite-link/
+!/apps/jordan/
 /apps/worksite-link/backend/
 !/prototype/
 !/assets/
