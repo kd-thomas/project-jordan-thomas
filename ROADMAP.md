@@ -34,7 +34,7 @@ That happens in the Ohio pilot, and the product will change because of what crew
 
 ### What still has to happen before the app is in the stores
 
-These need accounts, money, legal review or decisions that only the project owner can make:
+These are waiting on accounts, service providers, funding or legal review:
 
 - hosting the app and its database
 - Apple and Google developer accounts and store listings
@@ -44,7 +44,7 @@ These need accounts, money, legal review or decisions that only the project owne
 - final privacy policy and terms, reviewed by a lawyer
 - review of the starter checklists and toolbox talks by a safety professional
 
-The full list is in the [requirements tracker](docs/jordan-requirements-tracker.md) under **Needs Kay**.
+The full list is in the [requirements tracker](docs/jordan-requirements-tracker.md) under **Needs setup**.
 
 ---
 

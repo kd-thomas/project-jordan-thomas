@@ -173,7 +173,7 @@ What is built in code:
 
 **Built means the code exists and passes testing. It does not mean a crew has used it yet.**
 
-Before JORDAN is in the App Store and Google Play, it still needs hosting, store accounts, push notification setup, email and text delivery, photo storage, and a final privacy policy and terms reviewed by a lawyer. Those are listed as **Needs Kay** in the [requirements tracker](docs/jordan-requirements-tracker.md).
+Before JORDAN is in the App Store and Google Play, it still needs hosting, store accounts, push notification setup, email and text delivery, photo storage, and a final privacy policy and terms reviewed by a lawyer. Those are listed as **Needs setup** in the [requirements tracker](docs/jordan-requirements-tracker.md).
 
 The MVP does **not** need to solve the entire work-zone safety problem.
 
@@ -311,13 +311,13 @@ A report should go somewhere.
 | Core data model | ✅ Built in code |
 | Checklists, briefings, training, incidents | ✅ Built in code |
 | iPhone and Android app projects | ✅ Built in code, not yet submitted to the stores |
-| Hosting, store accounts, legal review | ⏳ Needs Kay |
+| Hosting, store accounts, legal review | ⏳ Needs setup |
 | Testing with a real crew | ⏳ Ohio pilot |
 | Risk intelligence | 🚧 Early tools built |
 | Ohio pilot | ⏳ Planned |
 | Connected work-zone integrations | 🔭 Future |
 
-Out of 632 requirements, 439 are built in code, 74 are in development, 66 need Kay, and 53 need field validation with real hardware or crews. See the [requirements tracker](docs/jordan-requirements-tracker.md).
+Out of 632 requirements, 440 are built in code, 74 are in development, 65 need setup, and 53 need field validation with real hardware or crews. See the [requirements tracker](docs/jordan-requirements-tracker.md).
 
 ---
 

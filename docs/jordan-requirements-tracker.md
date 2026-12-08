@@ -1,21 +1,21 @@
 # JORDAN requirements tracker
 
-Status of every item in Kay's "JORDAN — Master Product Requirements" list, as of the Phase 2 patch (December 8, 2026).
+This is the working checklist behind the [public roadmap](https://projectjordanthomas.com/roadmap.html). It lists every requirement in the JORDAN master product requirements and where each one stands. Updated December 8, 2026.
 
-- **Built**: works in this patch and passes automated and browser tests here. It has not been used by a real crew yet; that is the Ohio pilot. Notes say where it stops.
+- **Built**: the code exists and passes automated and browser tests. It has not been used by a real crew yet; that happens in the Ohio pilot. Notes say where it stops.
 - **In development**: buildable in software and not done yet.
-- **Needs Kay**: blocked on an account, a provider, money, a legal document or a decision only Kay can make.
+- **Needs setup**: waiting on an account, a service provider, funding, legal review or a product decision before it can go live.
 - **Needs field validation**: needs hardware, sensors, physical testing or independent review before it can be called done.
 
-Nothing safety-critical is marked Built unless it works in this patch. Two standing rules apply everywhere: JORDAN never shows a "you are safe" status because no alert arrived, and JORDAN supports barriers, traffic control and emergency procedures rather than replacing them.
+Nothing safety-critical is marked Built unless it actually works. Two standing rules apply everywhere: JORDAN never shows a "you are safe" status because no alert arrived, and JORDAN supports barriers, traffic control and emergency procedures rather than replacing them.
 
-**Totals (632 items):** Built 439 · In development 74 · Needs Kay 66 · Needs field validation 53
+**Totals (632 items):** Built 440 · In development 74 · Needs setup 65 · Needs field validation 53
 
 ### Automations
 
 | Trigger | Status |
 | --- | --- |
-| New employee added → onboarding invitation | Built as invitations, CSV import, share-sheet invite and join code. Automatic email/SMS needs Kay's provider. |
+| New employee added → onboarding invitation | Built as invitations, CSV import, share-sheet invite and join code. Automatic email/SMS needs an email/SMS provider. |
 | Shift assigned → notify worker | Built. |
 | Shift changed → request acknowledgment | Built. |
 | Worker hasn't checked in → notify foreman | Built (default 15 minutes after shift start, set per company). |
@@ -24,13 +24,13 @@ Nothing safety-critical is marked Built unless it works in this patch. Two stand
 | Emergency alert unacknowledged → escalate | Built. Minutes and target are set per company. |
 | Corrective action overdue → notify owner and supervisor | Built. |
 | Hazard repeatedly reported → flag recurring risk | Built. |
-| Severe weather warning → notify jobsites | Built with US National Weather Service data (US only). Lightning data Needs Kay. |
+| Severe weather warning → notify jobsites | Built with US National Weather Service data (US only). Lightning data needs setup. |
 | Sensor goes offline → degraded detection status | Needs field validation (no sensors yet). |
 | Wearable battery low → notify | Needs field validation (no wearables yet). |
 | Certification expiring → notify | Built (30 days before and on expiry). |
 | Shift ends → crew accountability summary | Built (foreman told who is still checked in). |
 | Jobsite closes → archive records | Built. |
-| Weekly period ends → management report | Built as an in-app weekly summary to admins. Email needs Kay's provider. |
+| Weekly period ends → management report | Built as an in-app weekly summary to admins. Email needs an email/SMS provider. |
 
 ### After the first commercial release
 
@@ -43,12 +43,12 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Animated, branded splash screen | **Built** | Road-signs launch animation, skippable, off with reduced motion; native splash on iOS/Android. |
 | Professional sign-in and registration screens | **Built** | Email + password. |
 | Company registration | **Built** | Any signed-in person can create a company and becomes its admin. |
-| Employee invitation by email or SMS | **Needs Kay** | Share-sheet invite works now (text, email, any app). Automatic email/SMS needs an email and SMS provider account. |
+| Employee invitation by email or SMS | **Needs setup** | Share-sheet invite works now (text, email, any app). Automatic email/SMS needs an email and SMS provider account. |
 | Company join codes | **Built** | 8-character code without look-alike letters; admins can rotate it. |
 | QR-code employee onboarding | **Built** | Team screen shows a QR code; the phone camera opens JORDAN with the code filled in. |
-| Passwordless authentication option | **Needs Kay** | Needs an email provider for sign-in links. |
-| Email and phone verification | **Needs Kay** | Needs email and SMS providers. |
-| Forgot/reset password | **Needs Kay** | Needs an email provider. Today: support resets access. |
+| Passwordless authentication option | **Needs setup** | Needs an email provider for sign-in links. |
+| Email and phone verification | **Needs setup** | Needs email and SMS providers. |
+| Forgot/reset password | **Needs setup** | Needs an email provider. Today: support resets access. |
 | Biometric sign-in | **In development** |  |
 | Multi-factor authentication | **In development** |  |
 | Secure session management | **Built** | Random 256-bit tokens stored hashed, 30-day sliding expiry. |
@@ -58,8 +58,8 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | User profile management | **Built** |  |
 | Language preferences | **Built** | English and Spanish. |
 | Emergency contact management | **Built** |  |
-| Terms and privacy consent | **Built** | Required at sign-up. Policy text has blanks for Kay and needs legal review. |
-| Account deletion and data requests | **Built** | In-app deletion. Data copy requests by email (Kay supplies the address). |
+| Terms and privacy consent | **Built** | Required at sign-up. Policy text has a few blanks to fill and needs legal review. |
+| Account deletion and data requests | **Built** | In-app deletion. Data copy requests by email (contact address to be added). |
 | Secure logout and device revocation | **Built** | Sign out; list and sign out other devices. |
 
 ## 02. Company onboarding & administration [Core]
@@ -82,9 +82,9 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Company safety policies | **Built** | Stored as documents in the safety document library with versions and acknowledgments. |
 | Company-wide notification settings | **Built** | Weekly summary on/off and escalation settings. Safety alerts can never be turned off. |
 | Safety escalation policies | **Built** | Minutes before an unanswered emergency escalates, and who it goes to (supervisors or admins). |
-| Configurable retention policies | **Built** | Location retention 7-730 days (default 90). Incident records keep a retain-until date. Legal review of periods Needs Kay. |
+| Configurable retention policies | **Built** | Location retention 7-730 days (default 90). Incident records keep a retain-until date. Retention periods need legal review. |
 | Organization audit logs | **Built** | Admin activity log screen with filters. |
-| Subscription and license management | **Needs Kay** | Needs Kay's pricing and a payment provider. |
+| Subscription and license management | **Needs setup** | Needs pricing and a payment provider. |
 | Company data export | **Built** | Admin downloads a JSON copy of the company's records. |
 
 ## 03. Jobsite management [Core]
@@ -93,7 +93,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | --- | --- | --- |
 | Create and edit jobsites | **Built** |  |
 | Address and GPS-based site setup | **Built** | Tap-to-pin map, typed coordinates, or the phone's location. |
-| Interactive jobsite map | **Built** | OpenStreetMap tiles. A paid tile provider is needed for production traffic (Needs Kay). |
+| Interactive jobsite map | **Built** | OpenStreetMap tiles. A paid tile provider is needed for production traffic (needs setup). |
 | Custom jobsite boundaries | **Built** | Draw the work zone outline on the map. |
 | Geofenced work zones | **Built** | Check-ins with a location are marked inside or outside the drawn zone. No background tracking. |
 | Linear roadway and highway work zones | **In development** | Can be drawn as a polygon or line today; mile-marker and lane-aware zones are in development. |
@@ -109,7 +109,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Jobsite status and lifecycle | **Built** | Planned, active, paused, closed. |
 | Assigned supervisors | **Built** | Through crew foremen. |
 | Site-specific emergency contacts | **Built** |  |
-| Site safety plans and documents | **Built** | Document library can attach a document to a jobsite. File uploads wait on storage (Needs Kay); text documents work now. |
+| Site safety plans and documents | **Built** | Document library can attach a document to a jobsite. File uploads wait on storage (needs setup); text documents work now. |
 | Site duplication and reusable templates | **Built** | Duplicate a jobsite with its notes, contacts and map shapes. |
 | Jobsite history and archival | **Built** | Closing a jobsite archives it and checks everyone out. History screen lists its hazards, checks, alerts and incidents. |
 | Map data freshness and accuracy indicators | **Built** | 'Updated' time on each jobsite; accuracy shown for each attached location. |
@@ -219,7 +219,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Automatic timestamp | **Built** | Time the report was made on the phone, even if sent later. |
 | GPS-assisted report location | **Built** | Optional, once. |
 | Manual map pin placement | **Built** | Place on map when reporting. |
-| Photo and video attachments | **Needs Kay** | Needs a Cloudflare R2 bucket on Kay's account; code is in development. |
+| Photo and video attachments | **Needs setup** | Needs a Cloudflare R2 storage bucket; code is in development. |
 | Optional voice-to-text descriptions | **In development** |  |
 | Anonymous or confidential reporting option | **Built** | Confidential: hidden from other workers, visible to supervisors. Fully anonymous reporting is in development. |
 | Offline report creation | **Built** |  |
@@ -246,16 +246,16 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Crew-specific alerts | **Built** |  |
 | Location-targeted alerts | **Built** | Send to people whose check-in was inside the drawn work zone. Depends on check-in location, not live tracking. |
 | Individual worker alerts | **Built** |  |
-| Native push notifications | **Needs Kay** | Code is built and off. Needs Apple push key, Firebase project, and a push sender on the server. Until then alerts arrive only while the app is open. |
+| Native push notifications | **Needs setup** | Code is built and off. Needs Apple push key, Firebase project, and a push sender on the server. Until then alerts arrive only while the app is open. |
 | In-app emergency alert interface | **Built** | Full-screen alert with sound and vibration while the app is open. |
-| Lock-screen notifications where permitted | **Needs Kay** | Comes with push notifications. |
+| Lock-screen notifications where permitted | **Needs setup** | Comes with push notifications. |
 | Distinct emergency sound patterns | **Built** | In app only. Lock-screen sounds come with push. |
 | Distinct haptic patterns where supported | **Built** | In app only. |
-| SMS fallback where configured | **Needs Kay** | Needs an SMS provider account (for example Twilio) and budget. |
+| SMS fallback where configured | **Needs setup** | Needs an SMS provider account (for example Twilio) and budget. |
 | Alert acknowledgment | **Built** | Works offline: queued and clearly marked as not yet sent. |
 | Alert receipt and delivery-state tracking | **Built** | 'Received' means the app loaded it. Push delivery receipts come with push. |
 | Escalation for unacknowledged alerts | **Built** | Emergency alerts unacknowledged after 3 minutes notify all supervisors with names. |
-| Configurable escalation chains | **Built** | Per-company escalation minutes and target. Multi-step chains with phone calls need an SMS/voice provider (Needs Kay). |
+| Configurable escalation chains | **Built** | Per-company escalation minutes and target. Multi-step chains with phone calls need an SMS/voice provider (needs setup). |
 | Alert deduplication | **Built** | One active emergency per jobsite; repeated declarations join it. |
 | Alert expiration | **Built** |  |
 | Alert cancellation | **Built** |  |
@@ -298,7 +298,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Daily pre-shift checklist | **Built** | Starter templates are a starting point; Kay or the company should check them against their own procedures. |
+| Daily pre-shift checklist | **Built** | Starter templates are a starting point; each company should check them against its own procedures. |
 | Jobsite opening checklist | **Built** |  |
 | Traffic-control inspection checklist | **Built** |  |
 | Barrier inspection checklist | **Built** |  |
@@ -310,7 +310,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Required and optional questions | **Built** |  |
 | Conditional checklist logic | **Built** | Show a question only after a given answer. |
 | Pass/fail/not-applicable responses | **Built** |  |
-| Photo evidence requirements | **Needs Kay** | Questions can be marked photo-required, but photos need file storage (Needs Kay). |
+| Photo evidence requirements | **Needs setup** | Questions can be marked photo-required, but photos need file storage (needs setup). |
 | Electronic signatures | **Built** | Typed-name signature with time. |
 | Automatic completion timestamps | **Built** |  |
 | Recurring inspection schedules | **Built** | Required-daily checklists recur every shift. |
@@ -339,10 +339,10 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Short knowledge assessments | **In development** |  |
 | Certification and qualification records | **Built** |  |
 | Certification expiration reminders | **Built** | 30 days before and on expiry, to the holder and admins. |
-| Training document uploads | **Needs Kay** | Needs file storage. |
+| Training document uploads | **Needs setup** | Needs file storage. |
 | Role-based training requirements | **Built** | Rules assign a talk to everyone with a role. |
 | Training history export | **Built** | CSV. |
-| Multilingual safety content | **In development** | Phase 2 screens and starter content are English only for now. Phase 1 screens have Spanish. |
+| Multilingual safety content | **In development** | The newer workday screens and starter content are English only for now. The core screens have Spanish. |
 
 ## 12. Work-zone mapping & location intelligence [Core]
 
@@ -355,12 +355,12 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Emergency assembly point markers | **Built** |  |
 | Restricted area visualization | **Built** |  |
 | Traffic-control device locations | **Built** | Device points on the zone map. |
-| Worker location sharing during authorized shifts | **In development** | Deliberately not built in phase 1. Needs Kay's decision and Google Play background-location review. |
+| Worker location sharing during authorized shifts | **In development** | Deliberately not built yet. Needs a product decision and Google Play background-location review. |
 | Location permission management | **Built** | Location is asked for only when the person chooses to attach it; app works without it. |
 | Automatic end-of-shift tracking termination | **In development** | Applies once shift location sharing exists. |
 | Location accuracy indicators | **Built** |  |
 | Last-updated timestamps | **Built** |  |
-| Geofence entry and exit events | **In development** | Inside/outside is recorded at check-in only. Continuous entry/exit needs background location (Kay's decision). |
+| Geofence entry and exit events | **In development** | Inside/outside is recorded at check-in only. Continuous entry/exit needs background location (a product decision still to make). |
 | Geofence breach notifications | **In development** |  |
 | Offline site map access where supported | **In development** | Site details work offline; map tiles do not. |
 | Location data retention controls | **Built** | Coordinates are cleared after the company's retention period. |
@@ -420,7 +420,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | --- | --- | --- |
 | Jobsite-specific weather conditions | **Built** | US National Weather Service hourly forecast at the jobsite pin. US only. |
 | Severe weather warnings | **Built** | NWS warnings for the pin, checked every 5 minutes for jobsites with people on shift, passed to the crew. |
-| Lightning proximity data from a qualified provider | **Needs Kay** | Needs a paid lightning data provider. JORDAN does not detect lightning. |
+| Lightning proximity data from a qualified provider | **Needs setup** | Needs a paid lightning data provider. JORDAN does not detect lightning. |
 | Heat risk indicators | **Built** | Heat index from NWS temperature and humidity; thresholds set per company. |
 | Cold exposure indicators | **Built** | Wind chill; threshold set per company. |
 | High-wind warnings | **Built** |  |
@@ -442,7 +442,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Incident severity classification | **Built** |  |
 | Involved personnel records | **Built** |  |
 | Witness statements | **Built** |  |
-| Evidence attachments | **Needs Kay** | Needs file storage. Links to hazard reports and emergencies work now. |
+| Evidence attachments | **Needs setup** | Needs file storage. Links to hazard reports and emergencies work now. |
 | Incident timeline | **Built** |  |
 | Investigator assignment | **Built** |  |
 | Root-cause analysis workflow | **Built** | Five-whys and root cause. |
@@ -451,7 +451,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Restricted access to sensitive incident records | **Built** | Injury records are visible only to admins, the investigator and the reporter. |
 | Management review and approval | **Built** |  |
 | Incident status tracking | **Built** |  |
-| Evidence preservation and retention | **Built** | Retain-until date and legal hold. Retention periods need legal review (Needs Kay). |
+| Evidence preservation and retention | **Built** | Retain-until date and legal hold. Retention periods need legal review (needs setup). |
 | Regulatory reporting support | **Built** | Recordable flag and CSV export. It is not an OSHA 300 log and has not been reviewed by a lawyer. |
 | Incident report export | **Built** | CSV and print. |
 | Post-incident lessons learned | **Built** |  |
@@ -467,7 +467,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Task dependencies | **In development** |  |
 | Overdue action reminders | **Built** | Owner and supervisors notified once when overdue. |
 | Escalation of unresolved hazards | **Built** | Overdue items go to supervisors. |
-| Resolution evidence | **Built** | Written resolution note required. Photo evidence needs storage (Needs Kay). |
+| Resolution evidence | **Built** | Written resolution note required. Photo evidence needs storage (needs setup). |
 | Supervisor verification | **Built** |  |
 | Reopen failed corrective actions | **Built** |  |
 | Recurring issue identification | **Built** | Third report of the same kind at a jobsite within 14 days flags a recurring risk. |
@@ -538,14 +538,14 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Jobsite and region comparisons | **Built** | By jobsite; regions in development. |
 | Weekly and monthly safety summaries | **Built** | Weekly in-app summary to admins. Email delivery needs an email provider. |
 | CSV and PDF reporting | **Built** | CSV downloads; PDF through print. |
-| Scheduled report distribution | **Needs Kay** | Needs an email provider. |
+| Scheduled report distribution | **Needs setup** | Needs an email provider. |
 | Explainable risk indicators without unsupported safety guarantees | **Built** | 'Worth a look' lists reasons, never a score or a safe rating. |
 
 ## 21. Compliance & documentation [Core]
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Central safety document library | **Built** | Text documents now; file uploads need storage (Needs Kay). |
+| Central safety document library | **Built** | Text documents now; file uploads need storage (needs setup). |
 | Site-specific safety plans | **Built** |  |
 | Emergency action plans | **Built** |  |
 | Traffic-control plan storage | **Built** | As text or a link; drawings need file storage. |
@@ -556,8 +556,8 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Electronic signature history | **Built** |  |
 | Record retention configuration | **Built** |  |
 | Audit-ready activity history | **Built** | Activity log screen and exports. |
-| OSHA recordkeeping support where applicable | **Needs Kay** | A recordable flag exists. Real OSHA support needs legal and safety review. |
-| Regulatory report exports | **Built** | CSV exports. Format review by a safety professional Needs Kay. |
+| OSHA recordkeeping support where applicable | **Needs setup** | A recordable flag exists. Real OSHA support needs legal and safety review. |
+| Regulatory report exports | **Built** | CSV exports. Format needs review by a safety professional. |
 | Jurisdiction-specific configuration | **In development** |  |
 | Legal hold and evidence preservation | **Built** |  |
 | Restricted access to medical and injury records | **Built** |  |
@@ -572,10 +572,10 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Webhook subscriptions | **In development** |  |
 | Webhook delivery history | **In development** |  |
 | Webhook retries and failure handling | **In development** |  |
-| Weather provider integration | **Needs Kay** | Needs a weather data provider and budget. |
-| Mapping provider integration | **Built** | OpenStreetMap. Production tile provider needs Kay's account. |
-| Push notification services | **Needs Kay** |  |
-| SMS delivery provider | **Needs Kay** |  |
+| Weather provider integration | **Built** | US National Weather Service (free, no key). A commercial provider for lightning and non-US sites needs setup. |
+| Mapping provider integration | **Built** | OpenStreetMap. Production use needs a tile provider account. |
+| Push notification services | **Needs setup** |  |
+| SMS delivery provider | **Needs setup** |  |
 | External sensor ingestion API | **Needs field validation** | Needs validated sensor hardware first. |
 | Integration configuration dashboard | **In development** |  |
 | Integration health monitoring | **In development** |  |
@@ -662,34 +662,34 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | On-duty location collection limits | **Built** | Location only when the person attaches it. |
 | Employee data visibility controls | **Built** | By role. |
 | Data export and deletion workflows | **Built** | Deletion built; export in development. |
-| Data retention and deletion policies | **Built** | Location retention and account deletion are built. The written policy needs Kay and legal review. |
+| Data retention and deletion policies | **Built** | Location retention and account deletion are built. The written policy needs legal review. |
 | Tamper-evident audit records | **In development** |  |
 | Dependency vulnerability scanning | **In development** |  |
-| Security incident response plan | **Needs Kay** |  |
-| Independent security assessment | **Needs Kay** | Hire an outside tester. |
-| Backup restoration verification | **Needs Kay** | D1 Time Travel restores; Kay should run a restore drill. |
+| Security incident response plan | **Needs setup** |  |
+| Independent security assessment | **Needs setup** | Hire an outside tester. |
+| Backup restoration verification | **Needs setup** | D1 Time Travel restores; a restore drill is still to be run. |
 
 ## 26. Backend & production infrastructure [Launch blocker]
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Production API service | **Needs Kay** | Built and deployable; needs Kay's Cloudflare account and domain. |
-| Production relational database | **Needs Kay** | Cloudflare D1; Kay creates it. |
+| Production API service | **Needs setup** | Built and deployable; needs the production Cloudflare setup and domain. |
+| Production relational database | **Needs setup** | Cloudflare D1; to be created at deploy. |
 | Database migrations | **Built** | Five ordered migrations. |
 | Geospatial data support | **In development** |  |
 | Secure object storage | **In development** |  |
 | Background job processing | **Built** | Cron every 5 minutes for escalations and overdue actions. |
-| Real-time event delivery | **Built** | Polling every 15 seconds while the app is open. Push comes with Kay's accounts. |
-| Push notification infrastructure | **Needs Kay** |  |
+| Real-time event delivery | **Built** | Polling every 15 seconds while the app is open. Push comes once push accounts are set up. |
+| Push notification infrastructure | **Needs setup** |  |
 | Durable alert event processing | **Built** | Alerts and receipts are stored before anything is sent. |
 | Idempotent event handling | **Built** | Reports, check-ins, acknowledgments and roll calls are safe to resend. |
 | Retry queues | **In development** |  |
 | Dead-letter queues | **In development** |  |
-| Automated database backups | **Built** | D1 Time Travel keeps 30 days of point-in-time history (verify on Kay's plan). |
+| Automated database backups | **Built** | D1 Time Travel keeps 30 days of point-in-time history (verify on the Cloudflare plan). |
 | Disaster recovery procedures | **In development** |  |
 | Development environment | **Built** | wrangler dev with a local database. |
 | Staging environment | **In development** |  |
-| Production environment | **Needs Kay** | Config written; Kay deploys. |
+| Production environment | **Needs setup** | Config written; ready to deploy. |
 | CI/CD deployment pipelines | **In development** |  |
 | Infrastructure monitoring | **In development** |  |
 | Application error tracking | **Built** | Cloudflare Workers observability logs. A dedicated error tracker is in development. |
@@ -707,21 +707,21 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Company subscription plans | **Needs Kay** |  |
-| Company trial onboarding | **Needs Kay** |  |
-| Seat and license management | **Needs Kay** |  |
-| Billing administrator role | **Needs Kay** |  |
-| Subscription status | **Needs Kay** |  |
-| Invoice history | **Needs Kay** |  |
-| Payment processing or contracted invoicing | **Needs Kay** |  |
-| Subscription upgrades and downgrades | **Needs Kay** |  |
-| Renewal notifications | **Needs Kay** |  |
-| Grace periods | **Needs Kay** |  |
-| Cancellation workflow | **Needs Kay** |  |
-| Company offboarding | **Needs Kay** |  |
-| Billing-related data export | **Needs Kay** |  |
-| Safe handling of active incidents during subscription changes | **Needs Kay** |  |
-| Enterprise contract support | **Needs Kay** |  |
+| Company subscription plans | **Needs setup** |  |
+| Company trial onboarding | **Needs setup** |  |
+| Seat and license management | **Needs setup** |  |
+| Billing administrator role | **Needs setup** |  |
+| Subscription status | **Needs setup** |  |
+| Invoice history | **Needs setup** |  |
+| Payment processing or contracted invoicing | **Needs setup** |  |
+| Subscription upgrades and downgrades | **Needs setup** |  |
+| Renewal notifications | **Needs setup** |  |
+| Grace periods | **Needs setup** |  |
+| Cancellation workflow | **Needs setup** |  |
+| Company offboarding | **Needs setup** |  |
+| Billing-related data export | **Needs setup** |  |
+| Safe handling of active incidents during subscription changes | **Needs setup** |  |
+| Enterprise contract support | **Needs setup** |  |
 
 ## 28. Customer support & platform administration [Core]
 
@@ -733,7 +733,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Foreman onboarding tutorials | **Built** | Text steps. |
 | Company administrator documentation | **In development** |  |
 | Emergency feature limitations documentation | **Built** | 'What JORDAN can and cannot do'. |
-| Contact support workflow | **Needs Kay** | Support page built; Kay supplies the support email. |
+| Contact support workflow | **Needs setup** | Support page built; support email to be added. |
 | Bug reporting | **Built** | In-app feedback. |
 | Feature request submission | **Built** |  |
 | Support ticket tracking | **In development** |  |
@@ -755,9 +755,9 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | End-to-end user journey tests | **Built** | Browser walk-through of worker and foreman journeys at phone size. Not yet in CI. |
 | Role and permission tests | **Built** |  |
 | Cross-company isolation tests | **Built** |  |
-| iOS physical device testing | **Needs Kay** |  |
-| Android physical device testing | **Needs Kay** |  |
-| Low-end device testing | **Needs Kay** |  |
+| iOS physical device testing | **Needs setup** |  |
+| Android physical device testing | **Needs setup** |  |
+| Low-end device testing | **Needs setup** |  |
 | Accessibility testing | **Built** | Automated axe checks on main screens pass. Manual screen reader testing still needed. |
 | Outdoor usability testing | **Needs field validation** |  |
 | Gloved-hand usability testing | **Needs field validation** |  |
@@ -774,46 +774,46 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Alert latency and delivery testing | **Needs field validation** |  |
 | False-positive and missed-detection evaluation | **Needs field validation** |  |
 | Simultaneous emergency load testing | **In development** |  |
-| Security penetration testing | **Needs Kay** |  |
-| Disaster recovery drills | **Needs Kay** |  |
+| Security penetration testing | **Needs setup** |  |
+| Disaster recovery drills | **Needs setup** |  |
 | Controlled jobsite pilot | **Needs field validation** |  |
 | Independent safety professional review | **Needs field validation** |  |
-| Documented acceptance criteria and release sign-off | **Needs Kay** |  |
+| Documented acceptance criteria and release sign-off | **Needs setup** |  |
 
 ## 30. Apple App Store & Google Play release [Launch blocker]
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Production iOS application build | **Needs Kay** | Xcode project is ready; needs a Mac, Apple account and signing. |
-| Production Android application build | **Needs Kay** | Android Studio project is ready; needs the upload key. |
-| Apple developer organization account | **Needs Kay** | Requires a D-U-N-S number for an organization account. |
-| Google Play developer organization account | **Needs Kay** |  |
-| App signing and certificate management | **Needs Kay** |  |
-| Unique bundle and package identifiers | **Built** | com.projectjordanthomas.jordan (Kay can change before first upload). |
+| Production iOS application build | **Needs setup** | Xcode project is ready; needs a Mac, Apple account and signing. |
+| Production Android application build | **Needs setup** | Android Studio project is ready; needs the upload key. |
+| Apple developer organization account | **Needs setup** | Requires a D-U-N-S number for an organization account. |
+| Google Play developer organization account | **Needs setup** |  |
+| App signing and certificate management | **Needs setup** |  |
+| Unique bundle and package identifiers | **Built** | com.projectjordanthomas.jordan (can change before first upload). |
 | Production app icon | **Built** | From the approved J mark. |
 | Launch screen assets | **Built** |  |
-| App store screenshots | **Needs Kay** | Take them from the finished build; mobile/STORE.md lists the screens. |
-| App preview video | **Needs Kay** |  |
-| Store listing descriptions | **Built** | Drafted in mobile/STORE.md for Kay's edit. |
-| App category and age rating | **Built** | Recommended in mobile/STORE.md; Kay answers the questionnaires. |
-| Support website URL | **Needs Kay** | Page built; Kay adds contact details and the domain. |
-| Public privacy policy URL | **Needs Kay** | Page built; Kay fills blanks and gets legal review. |
-| Terms of service | **Needs Kay** | Drafted; needs legal review. |
+| App store screenshots | **Needs setup** | Take them from the finished build; mobile/STORE.md lists the screens. |
+| App preview video | **Needs setup** |  |
+| Store listing descriptions | **Built** | Drafted in mobile/STORE.md, ready to edit. |
+| App category and age rating | **Built** | Recommended in mobile/STORE.md; store questionnaires still to answer. |
+| Support website URL | **Needs setup** | Page built; contact details and domain to be added. |
+| Public privacy policy URL | **Needs setup** | Page built; a few blanks to fill, then legal review. |
+| Terms of service | **Needs setup** | Drafted; needs legal review. |
 | In-app account deletion | **Built** |  |
-| External account deletion request pathway where required | **Needs Kay** | Privacy policy names an email; Kay supplies it. |
+| External account deletion request pathway where required | **Needs setup** | Privacy policy names a contact email, still to be added. |
 | Apple privacy disclosures | **Built** | Answers drafted in mobile/STORE.md; privacy manifest included. |
 | Google Play Data Safety disclosures | **Built** | Answers drafted in mobile/STORE.md. |
 | Required privacy manifests and SDK declarations | **Built** | PrivacyInfo.xcprivacy added to the iOS target. |
 | Location permission purpose strings | **Built** |  |
 | Background location justification if used | **Built** | Not used, so not needed. |
 | Android permission declarations and demonstration video if required | **Built** | Foreground location and notifications only; no video needed without background location. |
-| Critical alert entitlement application if applicable | **Needs Kay** | Optional Apple application for sounds that break through silent mode; JORDAN may not qualify. |
-| Reviewer demo accounts | **Needs Kay** | Create on production; steps in mobile/STORE.md. |
+| Critical alert entitlement application if applicable | **Needs setup** | Optional Apple application for sounds that break through silent mode; JORDAN may not qualify. |
+| Reviewer demo accounts | **Needs setup** | Create on production; steps in mobile/STORE.md. |
 | Reviewer instructions | **Built** | Drafted in mobile/STORE.md. |
 | Current SDK and target API compliance | **Built** | Capacitor 8, Android target API 36. |
-| TestFlight beta distribution | **Needs Kay** |  |
-| Google Play testing track | **Needs Kay** | New personal Play accounts must run a closed test with testers first. |
-| Crash-free release validation | **Needs Kay** |  |
-| Store review submission | **Needs Kay** |  |
-| Staged release and rollback plan | **Needs Kay** |  |
-| Post-launch monitoring | **Needs Kay** |  |
+| TestFlight beta distribution | **Needs setup** |  |
+| Google Play testing track | **Needs setup** | New personal Play accounts must run a closed test with testers first. |
+| Crash-free release validation | **Needs setup** |  |
+| Store review submission | **Needs setup** |  |
+| Staged release and rollback plan | **Needs setup** |  |
+| Post-launch monitoring | **Needs setup** |  |
