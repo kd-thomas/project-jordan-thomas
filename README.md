@@ -10,7 +10,7 @@
 
 **In memory of Jordan Thomas • February 28, 2026 • Forever 25**
 
-[Project Website](https://ProjectJordanThomas.com) · [Why JORDAN Exists](https://ProjectJordanThomas.com/why.html) · [Development Roadmap](https://ProjectJordanThomas.com/roadmap.html) · [Press](https://ProjectJordanThomas.com/press.html)
+[Project Website](https://ProjectJordanThomas.com) · [Why JORDAN Exists](https://ProjectJordanThomas.com/why.html) · [Development Roadmap](https://ProjectJordanThomas.com/roadmap.html) · [Roadmap on GitHub](ROADMAP.md) · [Press](https://ProjectJordanThomas.com/press.html)
 
 </div>
 
@@ -93,14 +93,18 @@ This project will not be developed behind a curtain and revealed when someone de
 
 The goal is to build in public, document decisions, listen to the people who actually work in road construction, and let real-world feedback change the product.
 
+**Public roadmap:** [ProjectJordanThomas.com/roadmap.html](https://projectjordanthomas.com/roadmap.html) · **On GitHub:** [ROADMAP.md](ROADMAP.md) · **Every requirement and its status:** [docs/jordan-requirements-tracker.md](docs/jordan-requirements-tracker.md)
+
+*Updated December 8, 2026.*
+
 ```mermaid
 flowchart LR
 
     A["✅ PHASE 1<br/><b>FOUNDATION</b><br/>Project identity<br/>Public website<br/>Research<br/>Initial workflows"]:::complete
 
-    B["🚧 PHASE 2<br/><b>MVP</b><br/>Worker reporting<br/>Crew alerts<br/>Foreman tools<br/>Core data model"]:::current
+    B["🚧 PHASE 2<br/><b>MVP</b><br/>Built in code<br/>Worker, foreman and<br/>Safety Ops app<br/>Not yet in app stores"]:::current
 
-    C["PHASE 3<br/><b>RISK INTELLIGENCE</b><br/>Recurring risk detection<br/>Patterns & trends<br/>Corrective actions"]:::future
+    C["PHASE 3<br/><b>RISK INTELLIGENCE</b><br/>Early tools built<br/>Patterns & trends<br/>Corrective actions"]:::future
 
     D["PHASE 4<br/><b>OHIO PILOT</b><br/>Real road crews<br/>Field testing<br/>Worker feedback"]:::future
 
@@ -142,20 +146,34 @@ Completed work includes:
 
 This is where JORDAN becomes software.
 
-The first MVP is focused on proving the core safety workflow before attempting to build every possible feature.
+**JORDAN is now an app.** It runs on iPhone, Android and the web, with three experiences:
 
-Current development targets include:
+- **Workers** check in, report hazards in seconds, answer alerts, do their daily checks, sign briefings and stop work when something looks unsafe.
+- **Foremen** run the crew: shifts, roll call, checklists, jobsite readiness, briefings, hazards and corrective actions.
+- **Safety Ops** sees across every jobsite from a desktop: open hazards, incidents, training, trends and exports.
 
-- worker hazard reporting
-- project and active-crew context
-- immediate crew awareness
-- foreman visibility
-- project and crew management
-- initial corrective-action workflow
-- foundational application data model
-- authentication and user roles
-- report history
-- initial risk-event structure
+What is built in code:
+
+- sign-in, companies, join codes and roles (admin, foreman, worker), with every company's data kept separate
+- jobsites with maps, drawn work zones, restricted areas and emergency assembly points
+- crews, shifts, schedules, call-outs, availability and shift handoffs
+- check-in and check-out, with a live crew roster
+- hazard and near-miss reporting, with a pin on the map and corrective actions (photos wait on storage setup)
+- crew alerts that need a tap to confirm, and escalation when nobody answers
+- emergencies with roll call, a person in command, a timeline and a clear decision on whether work may resume
+- stop-work that anyone can raise and only a supervisor can lift
+- daily checklists and inspections, where a failed item opens a corrective action
+- jobsite readiness that lists what is still open, and never says the site is safe
+- toolbox talks, briefings with sign-off, training and certifications
+- incident records with investigation, root cause and restricted access to injury details
+- weather from the National Weather Service: heat, cold, wind, visibility and severe weather warnings
+- announcements, safety documents and acknowledgments
+- reports that still send when the signal comes back
+- an activity log, data exports and insights that count what happened without scoring anyone
+
+**Built means the code exists and passes testing. It does not mean a crew has used it yet.**
+
+Before JORDAN is in the App Store and Google Play, it still needs hosting, store accounts, push notification setup, email and text delivery, photo storage, and a final privacy policy and terms reviewed by a lawyer. Those are listed as **Needs Kay** in the [requirements tracker](docs/jordan-requirements-tracker.md).
 
 The MVP does **not** need to solve the entire work-zone safety problem.
 
@@ -189,6 +207,8 @@ Planned capabilities include:
 - evidence generation
 
 Individual field observations should become **situational awareness**.
+
+**Early tools are already built:** hazard, near-miss, incident and vehicle-intrusion trends, time-of-day patterns, a map of where reports were made, open hazard tracking, corrective-action history and exports. They count what happened and show reasons to look closer. They do not give anyone a safety score.
 
 ---
 
@@ -283,14 +303,21 @@ A report should go somewhere.
 | Initial safety research | ✅ Complete |
 | Product concept | ✅ Complete |
 | Public roadmap | ✅ Complete |
-| MVP architecture | 🚧 In progress |
-| Worker reporting workflow | 🚧 In progress |
-| Crew alert workflow | 🚧 In progress |
-| Foreman experience | 🚧 In progress |
-| Core data model | 🚧 In progress |
-| Risk intelligence | ⏳ Planned |
+| MVP architecture | ✅ Built in code |
+| Worker reporting workflow | ✅ Built in code |
+| Crew alert workflow | ✅ Built in code (push notifications switched off until set up) |
+| Foreman experience | ✅ Built in code |
+| Safety Ops desktop | ✅ Built in code |
+| Core data model | ✅ Built in code |
+| Checklists, briefings, training, incidents | ✅ Built in code |
+| iPhone and Android app projects | ✅ Built in code, not yet submitted to the stores |
+| Hosting, store accounts, legal review | ⏳ Needs Kay |
+| Testing with a real crew | ⏳ Ohio pilot |
+| Risk intelligence | 🚧 Early tools built |
 | Ohio pilot | ⏳ Planned |
 | Connected work-zone integrations | 🔭 Future |
+
+Out of 632 requirements, 439 are built in code, 74 are in development, 66 need Kay, and 53 need field validation with real hardware or crews. See the [requirements tracker](docs/jordan-requirements-tracker.md).
 
 ---
 
@@ -328,6 +355,15 @@ That is part of building the right thing.
 ```text
 project-jordan-thomas/
 │
+├── apps/
+│   ├── jordan/              ← the JORDAN app (worker, foreman, Safety Ops)
+│   └── worksite-link/
+│       └── backend/         ← API, database migrations and tests
+│
+├── mobile/                  ← iPhone and Android app projects
+│
+├── prototype/               ← the original reporting prototype
+│
 ├── assets/
 │   ├── images/
 │   │   ├── brand/
@@ -335,6 +371,7 @@ project-jordan-thomas/
 │   └── video/
 │
 ├── docs/
+│   └── jordan-requirements-tracker.md
 │
 ├── index.html
 ├── why.html
@@ -348,10 +385,12 @@ project-jordan-thomas/
 ├── why.css
 ├── script.js
 │
+├── ROADMAP.md
 └── README.md
 ```
 
-As development moves from the public website into the JORDAN application, this structure will expand.
+To run the app yourself, see [mobile/README.md](mobile/README.md).
+
 
 ---
 
