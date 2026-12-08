@@ -1,0 +1,467 @@
+diff --git a/apps/worksite-link/app.js b/apps/worksite-link/app.js
+index f4f37f6..85192a4 100644
+--- a/apps/worksite-link/app.js
++++ b/apps/worksite-link/app.js
+@@ -13,6 +13,15 @@ const shareUrl = document.querySelector("#share-url");
+ const shareMessage = document.querySelector("#share-message");
+ const editUrl = document.querySelector("#edit-url");
+ const crewPreviewLink = document.querySelector("#open-crew-view");
++const reportsPanel = document.querySelector("#worksite-reports");
++const reportsRefresh = document.querySelector("#refresh-hazard-reports");
++const reportsMessage = document.querySelector("#hazard-reports-message");
++const reportsCount = document.querySelector("#hazard-report-count");
++const reportsList = document.querySelector("#hazard-report-list");
++const reportDateFormat = new Intl.DateTimeFormat(undefined, {
++  dateStyle: "medium",
++  timeStyle: "short",
++});
+ 
+ const form = document.querySelector("#worksite-form");
+ const saveMessage = document.querySelector("#save-message");
+@@ -117,6 +126,55 @@ async function requestWorksite(path, options) {
+   return result;
+ }
+ 
++function renderHazardReports(reports) {
++  reportsCount.textContent = String(reports.length);
++  reportsList.replaceChildren();
++  for (const report of reports) {
++    const row = document.createElement("li");
++    const category = document.createElement("strong");
++    const time = document.createElement("time");
++    const urgency = document.createElement("span");
++    category.textContent = report.category;
++    time.dateTime = report.createdAt;
++    time.textContent = reportDateFormat.format(new Date(report.createdAt));
++    urgency.className = "report-urgency";
++    const isActive = report.urgency === "active";
++    urgency.classList.toggle("report-urgency-active", isActive);
++    urgency.textContent = isActive ? "Happening now" : "Documented";
++    row.append(category, urgency, time);
++
++    if (report.note) {
++      const note = document.createElement("p");
++      note.textContent = report.note;
++      row.append(note);
++    }
++    reportsList.append(row);
++  }
++  reportsMessage.textContent = reports.length ? "" : "No hazard reports for this worksite yet.";
++}
++
++async function loadHazardReports() {
++  if (!worksiteId || reportsRefresh.disabled) return;
++
++  reportsRefresh.disabled = true;
++  reportsMessage.textContent = "Loading hazard reports…";
++  try {
++    const { reports } = await requestWorksite("/api/worksites/" + encodeURIComponent(worksiteId) + "/hazard-reports", {
++      headers: { Authorization: "Bearer " + editKey },
++    });
++    renderHazardReports(reports);
++  } catch {
++    reportsMessage.textContent = "Could not load hazard reports. Select Refresh reports to try again.";
++  } finally {
++    reportsRefresh.disabled = false;
++  }
++}
++
++reportsRefresh.addEventListener("click", loadHazardReports);
++reportsPanel.addEventListener("toggle", () => {
++  if (reportsPanel.open) loadHazardReports();
++});
++
+ function showLinks() {
+   const crewLink = new URL("crew.html", window.location.href);
+   crewLink.searchParams.set("id", worksiteId);
+@@ -129,6 +187,10 @@ function showLinks() {
+   shareResult.hidden = false;
+   heading.textContent = "Update worksite";
+   submitButton.textContent = "Save changes";
++  if (reportsPanel.hidden) {
++    reportsPanel.hidden = false;
++    loadHazardReports();
++  }
+ }
+ 
+ function apiPath(id) {
+diff --git a/apps/worksite-link/backend/README.md b/apps/worksite-link/backend/README.md
+index 14e73a0..40102e6 100644
+--- a/apps/worksite-link/backend/README.md
++++ b/apps/worksite-link/backend/README.md
+@@ -18,5 +18,11 @@ profile. Use the private edit link to update the arrival point or time,
+ then reload the original crew link. The standalone editor is at
+ http://127.0.0.1:8787/worksite/.
+ 
+-Anyone with a crew link can read its arrival details. Anyone with a private
+-edit link can change them. The database ID in this config is for local use.
++To test hazard reporting, open a saved crew link and select **Report a
++hazard**. Submit a report, then return to the private worksite editor and
++open **Hazard reports**. Use **Refresh reports** if the panel is already open.
++
++Anyone with a crew link can read its arrival details and submit reports.
++The private edit link is required to read reports or update arrival
++details. Reports do not send live notifications. The database ID in this
++config is for local use.
+diff --git a/apps/worksite-link/backend/migrations/0002_worksite_hazard_reports.sql b/apps/worksite-link/backend/migrations/0002_worksite_hazard_reports.sql
+new file mode 100644
+index 0000000..8ee9c17
+--- /dev/null
++++ b/apps/worksite-link/backend/migrations/0002_worksite_hazard_reports.sql
+@@ -0,0 +1,12 @@
++CREATE TABLE worksite_hazard_reports (
++  worksite_id TEXT NOT NULL REFERENCES worksites(id),
++  id TEXT NOT NULL,
++  category TEXT NOT NULL,
++  urgency TEXT NOT NULL CHECK (urgency IN ('active', 'document')),
++  note TEXT NOT NULL,
++  created_at TEXT NOT NULL,
++  PRIMARY KEY (worksite_id, id)
++);
++
++CREATE INDEX worksite_hazard_reports_recent
++  ON worksite_hazard_reports (worksite_id, created_at DESC, id DESC);
+diff --git a/apps/worksite-link/backend/worker.mjs b/apps/worksite-link/backend/worker.mjs
+index 73b3b12..f467a8d 100644
+--- a/apps/worksite-link/backend/worker.mjs
++++ b/apps/worksite-link/backend/worker.mjs
+@@ -8,6 +8,10 @@ const fieldLimits = {
+ const fields = [
+   ...Object.keys(fieldLimits), "date", "time", "latitude", "longitude",
+ ];
++const hazardCategories = new Set([
++  "Vehicle Intrusion", "Dangerous Driver", "Near Miss", "Crash",
++  "Worker Injury", "Unsafe Condition", "Other",
++]);
+ 
+ function json(body, status = 200) {
+   return Response.json(body, {
+@@ -29,6 +33,11 @@ async function hashKey(key) {
+   return hex(new Uint8Array(digest));
+ }
+ 
++async function getEditorHash(request) {
++  const key = request.headers.get("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
++  return key ? hashKey(key) : null;
++}
++
+ function validateDetails(input) {
+   if (!input || typeof input !== "object") return null;
+ 
+@@ -57,7 +66,58 @@ function validateDetails(input) {
+   return details;
+ }
+ 
++async function handleHazardReports(request, db, worksiteId) {
++  if (!idPattern.test(worksiteId)) return error("Worksite unavailable.", 404);
++
++  if (request.method === "GET") {
++    const keyHash = await getEditorHash(request);
++    const editor = keyHash && await db.prepare(
++      "SELECT 1 FROM worksites WHERE id = ? AND edit_key_hash = ?"
++    ).bind(worksiteId, keyHash).first();
++    if (!editor) return error("Edit link is invalid.", 403);
++
++    const { results } = await db.prepare(
++      "SELECT id, category, urgency, note, created_at AS createdAt " +
++      "FROM worksite_hazard_reports WHERE worksite_id = ? ORDER BY created_at DESC, id DESC"
++    ).bind(worksiteId).all();
++    return json({ reports: results });
++  }
++
++  if (request.method !== "POST") return error("Method unavailable.", 405);
++  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
++    return error("Send the hazard report as JSON.", 415);
++  }
++
++  const input = await request.json().catch(() => null);
++  const { id, category, urgency, note } = input ?? {};
++  if (typeof id !== "string" || !idPattern.test(id) || !hazardCategories.has(category) ||
++      !["active", "document"].includes(urgency) ||
++      typeof note !== "string" || note.length > 1000) {
++    return error("Check the category, urgency, and report details.", 400);
++  }
++
++  const text = note.trim();
++  const saved = await db.prepare(
++    "INSERT INTO worksite_hazard_reports (worksite_id, id, category, urgency, note, created_at) " +
++    "SELECT id, ?, ?, ?, ?, ? FROM worksites WHERE id = ? " +
++    "ON CONFLICT(worksite_id, id) DO NOTHING RETURNING id"
++  ).bind(id, category, urgency, text, new Date().toISOString(), worksiteId).first();
++  if (saved) return json({ id }, 201);
++
++  const existing = await db.prepare(
++    "SELECT category, urgency, note FROM worksite_hazard_reports WHERE worksite_id = ? AND id = ?"
++  ).bind(worksiteId, id).first();
++  if (!existing) return error("Worksite unavailable.", 404);
++  if (existing.category !== category || existing.urgency !== urgency || existing.note !== text) {
++    return error("This report was already submitted with different details.", 409);
++  }
++  return json({ id });
++}
++
+ async function handleApi(request, db, pathname) {
++  const reportsMatch = /^\/api\/worksites\/([^/]+)\/hazard-reports$/.exec(pathname);
++  if (reportsMatch) return handleHazardReports(request, db, reportsMatch[1]);
++
+   const match = /^\/api\/worksites(?:\/([^/]+)(\/edit)?)?$/.exec(pathname);
+   if (!match) return error("Worksite unavailable.", 404);
+ 
+@@ -77,9 +137,8 @@ async function handleApi(request, db, pathname) {
+ 
+   let keyHash;
+   if (!create) {
+-    const key = request.headers.get("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+-    if (!key) return error("Edit link is invalid.", 403);
+-    keyHash = await hashKey(key);
++    keyHash = await getEditorHash(request);
++    if (!keyHash) return error("Edit link is invalid.", 403);
+   }
+ 
+   if (readEditor) {
+diff --git a/apps/worksite-link/crew.html b/apps/worksite-link/crew.html
+index 1a035de..926ccd6 100644
+--- a/apps/worksite-link/crew.html
++++ b/apps/worksite-link/crew.html
+@@ -66,6 +66,38 @@
+       </div>
+     </section>
+ 
++    <details class="panel hazard-panel" id="crew-hazard-panel" hidden>
++      <summary>Report a hazard</summary>
++      <form id="hazard-form" class="hazard-form">
++        <label for="hazard-category">What happened?</label>
++        <select id="hazard-category" required>
++          <option value="">Choose a category</option>
++          <option>Vehicle Intrusion</option>
++          <option>Dangerous Driver</option>
++          <option>Near Miss</option>
++          <option>Crash</option>
++          <option>Worker Injury</option>
++          <option>Unsafe Condition</option>
++          <option>Other</option>
++        </select>
++
++        <label for="hazard-urgency">When is this happening?</label>
++        <select id="hazard-urgency" required>
++          <option value="">Choose an option</option>
++          <option value="active">Happening now</option>
++          <option value="document">Documenting an issue</option>
++        </select>
++
++        <label for="hazard-note">Details (optional)</label>
++        <textarea id="hazard-note" rows="3" maxlength="1000"
++          placeholder="Where on site did it happen? What did you see?"></textarea>
++
++        <p class="help-text">Your report appears in the foreman’s worksite view.</p>
++        <button type="submit" class="primary-button">Submit hazard report</button>
++        <p id="hazard-message" class="save-message" role="status"></p>
++      </form>
++    </details>
++
+     <section class="notice">
+       <strong>Important</strong>
+       <p>
+diff --git a/apps/worksite-link/crew.js b/apps/worksite-link/crew.js
+index c41bea1..8e35e4a 100644
+--- a/apps/worksite-link/crew.js
++++ b/apps/worksite-link/crew.js
+@@ -3,6 +3,11 @@ const params = new URLSearchParams(
+ );
+ 
+ const $ = (selector) => document.querySelector(selector);
++const worksiteId = new URLSearchParams(window.location.search).get("id");
++const hazardForm = $("#hazard-form");
++const hazardSubmit = hazardForm.querySelector('button[type="submit"]');
++const hazardMessage = $("#hazard-message");
++let reportId;
+ 
+ function formatDate(date, time) {
+   if (!date || !time) return "Not provided";
+@@ -19,11 +24,10 @@ function formatDate(date, time) {
+ }
+ 
+ async function loadWorksite() {
+-  const id = new URLSearchParams(window.location.search).get("id");
+   let details;
+-  if (id !== null) {
++  if (worksiteId !== null) {
+     try {
+-      const response = await fetch("/api/worksites/" + encodeURIComponent(id));
++      const response = await fetch("/api/worksites/" + encodeURIComponent(worksiteId));
+       if (!response.ok) throw new Error();
+       ({ details } = await response.json());
+     } catch {
+@@ -93,6 +97,50 @@ async function loadWorksite() {
+   }
+ 
+   $("#crew-content").hidden = false;
++  $("#crew-hazard-panel").hidden = !worksiteId;
+ }
+ 
++hazardForm.addEventListener("input", () => {
++  reportId = undefined;
++  hazardMessage.textContent = "";
++});
++
++hazardForm.addEventListener("submit", async (event) => {
++  event.preventDefault();
++  if (!worksiteId || hazardSubmit.disabled) return;
++
++  reportId ??= crypto.randomUUID();
++  const report = {
++    id: reportId,
++    category: $("#hazard-category").value,
++    urgency: $("#hazard-urgency").value,
++    note: $("#hazard-note").value,
++  };
++
++  const controls = [...hazardForm.elements];
++  controls.forEach((control) => { control.disabled = true; });
++  hazardMessage.textContent = "Submitting report…";
++  try {
++    const response = await fetch("/api/worksites/" + encodeURIComponent(worksiteId) + "/hazard-reports", {
++      method: "POST",
++      headers: { "Content-Type": "application/json" },
++      body: JSON.stringify(report),
++    });
++    const result = await response.json().catch(() => null);
++    if (!response.ok || result?.id !== report.id) {
++      throw new Error(result?.error || "Could not submit the report. Try again.");
++    }
++
++    hazardForm.reset();
++    reportId = undefined;
++    hazardMessage.textContent = "Report submitted for this worksite.";
++  } catch (error) {
++    hazardMessage.textContent = error instanceof TypeError
++      ? "Could not reach the worksite service. Try again."
++      : error.message;
++  } finally {
++    controls.forEach((control) => { control.disabled = false; });
++  }
++});
++
+ loadWorksite();
+diff --git a/apps/worksite-link/index.html b/apps/worksite-link/index.html
+index 2f4b6f0..e270262 100644
+--- a/apps/worksite-link/index.html
++++ b/apps/worksite-link/index.html
+@@ -39,6 +39,15 @@
+         <p>Give your crew one clear place to find their arrival instructions.</p>
+       </div>
+ 
++      <details class="panel hazard-panel" id="worksite-reports" hidden>
++        <summary>Hazard reports <span id="hazard-report-count"></span></summary>
++        <div class="hazard-inbox">
++          <button type="button" class="secondary-button" id="refresh-hazard-reports">Refresh reports</button>
++          <p id="hazard-reports-message" role="status"></p>
++          <ul class="hazard-report-list" id="hazard-report-list" aria-label="Hazard reports for this worksite"></ul>
++        </div>
++      </details>
++
+       <div class="content-grid">
+         <section class="panel">
+           <div class="panel-heading">
+diff --git a/apps/worksite-link/styles.css b/apps/worksite-link/styles.css
+index e730ea7..c6e8bb2 100644
+--- a/apps/worksite-link/styles.css
++++ b/apps/worksite-link/styles.css
+@@ -423,6 +423,97 @@ label[for="edit-url"] {
+   margin-top: 24px;
+ }
+ 
++.hazard-panel {
++  margin-bottom: 20px;
++}
++
++.crew-main .hazard-panel {
++  margin: 18px 0 0;
++}
++
++.hazard-panel summary {
++  color: #10233f;
++  cursor: pointer;
++  font-size: 17px;
++  font-weight: 750;
++}
++
++#hazard-report-count:not(:empty), .report-urgency {
++  display: inline-block;
++  border-radius: 6px;
++  background: #eaf1fa;
++  color: #29415e;
++  padding: 4px 8px;
++  font-size: 13px;
++  font-weight: 700;
++}
++
++#hazard-report-count {
++  margin-left: 4px;
++}
++
++.hazard-form, .hazard-inbox {
++  margin-top: 16px;
++}
++
++.hazard-form select {
++  width: 100%;
++  border: 1px solid #cad7e8;
++  border-radius: 8px;
++  background: #fff;
++  color: #10233f;
++  font: inherit;
++  padding: 10px 12px;
++}
++
++.hazard-form button:disabled, .hazard-inbox button:disabled {
++  cursor: wait;
++  opacity: 0.65;
++}
++
++.hazard-inbox .secondary-button {
++  width: auto;
++  min-height: 44px;
++  padding: 8px 14px;
++  font-size: 15px;
++}
++
++.hazard-report-list {
++  list-style: none;
++  padding: 0;
++  margin: 0;
++}
++
++.hazard-report-list li {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 6px 10px;
++  border-top: 1px solid #e0e8f2;
++  padding: 12px 0;
++}
++
++.hazard-report-list li:first-child {
++  margin-top: 12px;
++}
++
++.hazard-report-list .report-urgency-active {
++  background: #fff0e2;
++  color: #8d360b;
++}
++
++.hazard-report-list time, #hazard-reports-message {
++  color: #52657f;
++  font-size: 14px;
++}
++
++.hazard-report-list li p {
++  flex-basis: 100%;
++  margin: 0;
++  overflow-wrap: anywhere;
++  white-space: pre-wrap;
++}
++
+ @media (max-width: 600px) {
+   .crew-main {
+     padding: 30px 16px 50px;

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#10233f">
+  <title>JORDAN | Crew Arrival</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="crew.js" defer></script>
+</head>
+<body class="worksite-field">
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark">J</span>
+      <div>
+        <strong>JORDAN</strong>
+        <span>WORKSITE LINK</span>
+      </div>
+    </div>
+    <span class="version">CREW ARRIVAL</span>
+  </header>
+
+  <main class="crew-main">
+    <div class="crew-heading">
+      <span class="eyebrow">YOUR WORKSITE DETAILS</span>
+      <h1 id="crew-name">Loading worksite...</h1>
+      <p id="crew-status" role="status">Arrival information provided by your crew lead.</p>
+    </div>
+
+    <details class="panel hazard-panel" id="crew-hazard-panel" hidden>
+      <summary>Report a hazard</summary>
+      <form id="hazard-form" class="hazard-form">
+        <label for="hazard-category">What happened?</label>
+        <select id="hazard-category" required>
+          <option value="">Choose a category</option>
+          <option>Vehicle Intrusion</option>
+          <option>Dangerous Driver</option>
+          <option>Near Miss</option>
+          <option>Crash</option>
+          <option>Worker Injury</option>
+          <option>Unsafe Condition</option>
+          <option>Other</option>
+        </select>
+
+        <label for="hazard-urgency">When is this happening?</label>
+        <select id="hazard-urgency" required>
+          <option value="">Choose an option</option>
+          <option value="active">Happening now</option>
+          <option value="document">Documenting an issue</option>
+        </select>
+
+        <label for="hazard-note">Details (optional)</label>
+        <textarea id="hazard-note" rows="3" maxlength="1000"
+          placeholder="Where on site did it happen? What did you see?"></textarea>
+
+        <p class="help-text">Your report appears in the foreman’s worksite view.</p>
+        <button type="submit" class="primary-button">Submit hazard report</button>
+        <p id="hazard-message" class="save-message" role="status"></p>
+      </form>
+    </details>
+
+    <section id="crew-content" class="panel" hidden>
+      <div class="crew-block">
+        <span class="crew-label">REPORT DATE & TIME</span>
+        <strong id="crew-date"></strong>
+      </div>
+
+      <div class="crew-block">
+        <span class="crew-label">DESIGNATED ARRIVAL POINT</span>
+        <strong id="crew-location"></strong>
+      </div>
+
+      <div class="crew-block">
+        <span class="crew-label">ACCESS INSTRUCTIONS</span>
+        <p id="crew-instructions"></p>
+      </div>
+
+      <div class="crew-block">
+        <span class="crew-label">SITE CONTACT</span>
+        <p id="crew-contact"></p>
+      </div>
+
+      <div class="navigation-options">
+        <a id="crew-directions" class="directions-button"
+          target="_blank" rel="noopener noreferrer" hidden>
+          Google Maps &#8599;
+        </a>
+        <a id="crew-apple" class="directions-button"
+          target="_blank" rel="noopener noreferrer" hidden>
+          Apple Maps &#8599;
+        </a>
+        <a id="crew-waze" class="directions-button"
+          target="_blank" rel="noopener noreferrer" hidden>
+          Waze &#8599;
+        </a>
+      </div>
+    </section>
+
+    <section class="notice">
+      <strong>Important</strong>
+      <p>
+        Follow the approved site access instructions
+        provided by your employer. Navigation apps may
+        not reflect temporary road closures or work-zone
+        restrictions. Confirm changes with your crew lead.
+      </p>
+    </section>
+  </main>
+</body>
+</html>

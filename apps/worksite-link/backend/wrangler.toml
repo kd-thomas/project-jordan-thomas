@@ -1,0 +1,14 @@
+name = "jordan-worksite-link"
+main = "worker.mjs"
+compatibility_date = "2026-11-27"
+
+[assets]
+directory = "../../.."
+binding = "ASSETS"
+html_handling = "none"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jordan-worksite-link-local"
+database_id = "00000000-0000-4000-8000-000000000001"

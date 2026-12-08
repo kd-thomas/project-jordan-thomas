@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0c1728">
+  <title>JORDAN · App Preview</title>
+  <link rel="icon" href="/assets/media-kit/logos/jordan-mark.png">
+  <link rel="stylesheet" href="/apps/worksite-link/preview.css">
+  <script src="/apps/worksite-link/preview.js" defer></script>
+</head>
+<body>
+  <div class="preview-stage">
+    <aside class="preview-context">
+      <div class="context-brand">
+        <img src="/assets/media-kit/logos/jordan-mark.png" alt="" width="36" height="36">
+        <span>JORDAN</span>
+      </div>
+      <p class="context-label">APP PREVIEW</p>
+      <p class="context-title">Kay Thomas’s workspace</p>
+      <p class="context-detail">JORDAN in development</p>
+    </aside>
+
+    <main class="phone" aria-label="JORDAN phone preview" data-screen="welcome">
+      <div class="device-status" aria-hidden="true">
+        <span id="device-time">9:41</span>
+        <div class="camera"></div>
+        <div class="device-indicators">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="battery"></span>
+        </div>
+      </div>
+
+      <div class="phone-content">
+        <section id="welcome" class="screen welcome">
+          <div class="welcome-road" aria-hidden="true"></div>
+          <header class="welcome-brand">
+            <img src="/assets/media-kit/logos/jordan-mark.png" alt="" width="54" height="54">
+            <span>JORDAN</span>
+          </header>
+          <div class="field-mark" aria-hidden="true">
+            <span class="field-mark-track"></span>
+            <span class="field-mark-signal"></span>
+          </div>
+          <div class="welcome-heading">
+            <h1 tabindex="-1">Sign in to JORDAN</h1>
+            <p>Choose your role to enter the field workspace.</p>
+          </div>
+
+          <div class="role-list">
+            <button class="role-card" type="button" data-role="crew">
+              <span class="icon icon-crew" aria-hidden="true"></span>
+              <span><strong>Crew</strong><small>Arrival, safety reports, and alerts</small></span>
+              <span class="chevron" aria-hidden="true"></span>
+            </button>
+            <button class="role-card" type="button" data-role="foreman">
+              <span class="icon icon-foreman" aria-hidden="true"></span>
+              <span><strong>Foreman</strong><small>Worksites, crew status, and incidents</small></span>
+              <span class="chevron" aria-hidden="true"></span>
+            </button>
+          </div>
+        </section>
+
+        <section id="login" class="screen inner-screen" hidden>
+          <header class="screen-header">
+            <button type="button" class="text-button back-button" id="login-back">Back</button>
+          </header>
+          <div class="screen-heading">
+            <span id="login-role-icon" class="icon" aria-hidden="true"></span>
+            <h1 id="login-title" tabindex="-1"></h1>
+          </div>
+          <form id="login-form">
+            <label for="demo-email">Email</label>
+            <input id="demo-email" type="email" required autocomplete="off" spellcheck="false">
+            <label for="demo-password">Password</label>
+            <div class="password-field">
+              <input id="demo-password" type="password" required autocomplete="off">
+              <button type="button" class="text-button" id="toggle-password" aria-controls="demo-password" aria-pressed="false">Show password</button>
+            </div>
+            <p class="form-error" id="login-error" role="alert" hidden></p>
+            <button type="submit" class="primary-button">Sign in</button>
+          </form>
+          <details class="demo-card" open>
+            <summary>Demo credentials</summary>
+            <span id="demo-account"></span>
+            <span>Password <code id="demo-code"></code></span>
+            <button type="button" class="text-button" id="fill-demo">Fill demo credentials</button>
+          </details>
+        </section>
+
+        <section id="overview" class="screen inner-screen" hidden>
+          <header class="screen-header">
+            <div class="header-brand">
+              <img src="/assets/media-kit/logos/jordan-mark.png" alt="" width="28" height="28">
+              <span>JORDAN</span>
+            </div>
+            <button type="button" class="text-button" id="sign-out">Sign out</button>
+          </header>
+          <div class="overview-hero">
+            <span id="overview-role" class="eyebrow"></span>
+            <h1 id="overview-title" tabindex="-1"></h1>
+            <p id="overview-description"></p>
+            <div id="primary-tool" class="primary-tool"></div>
+          </div>
+          <h2 id="tools-title">Field tools</h2>
+          <div class="tool-list" id="tools" aria-labelledby="tools-title"></div>
+        </section>
+
+        <section id="worksites" class="screen inner-screen" hidden>
+          <header class="screen-header">
+            <button type="button" class="text-button back-button" id="worksites-back">Back to overview</button>
+          </header>
+          <div class="screen-heading">
+            <h1 id="worksites-title" tabindex="-1">Worksites</h1>
+            <p id="worksites-description">Open a saved worksite to see arrival details and hazard reports.</p>
+          </div>
+          <div class="worksite-create-row">
+            <h2>Saved worksites</h2>
+            <button type="button" class="primary-button worksite-create" id="new-worksite">New worksite</button>
+          </div>
+          <p id="saved-worksites-empty" class="worksite-empty">No worksites saved in this browser yet.</p>
+          <div class="tool-list" id="saved-worksites"></div>
+          <details class="worksite-open-link">
+            <summary>Open a private edit link</summary>
+            <form id="worksite-link-form">
+              <label for="worksite-edit-url">Private edit link</label>
+              <input id="worksite-edit-url" type="url" required>
+              <p id="worksite-link-error" class="form-error" role="alert" hidden></p>
+              <button type="submit" class="primary-button">Open worksite</button>
+            </form>
+          </details>
+        </section>
+
+        <section id="arrival" class="screen inner-screen" hidden>
+          <header class="screen-header">
+            <button type="button" class="text-button back-button" id="arrival-back">Back to overview</button>
+          </header>
+          <div class="screen-heading">
+            <span class="eyebrow">CREW</span>
+            <h1 tabindex="-1">Arrival brief</h1>
+            <p>Open the crew link from your foreman to see where and when to report.</p>
+          </div>
+          <form id="arrival-form">
+            <label for="arrival-url">Crew link</label>
+            <input id="arrival-url" type="url" placeholder="Paste the crew arrival link" required>
+            <p id="arrival-error" class="form-error" role="alert" hidden></p>
+            <button class="primary-button" type="submit">Open arrival brief</button>
+          </form>
+          <button type="button" id="example-arrival" class="text-button example-button">Open sample arrival brief</button>
+        </section>
+
+        <section id="feature" class="feature-screen" hidden>
+          <header class="feature-header">
+            <button type="button" class="text-button back-button" id="feature-back">Overview</button>
+            <h1 id="feature-title" tabindex="-1"></h1>
+          </header>
+          <iframe id="feature-frame" title="JORDAN tool"></iframe>
+        </section>
+      </div>
+      <nav id="app-dock" class="app-dock" aria-label="App navigation" hidden></nav>
+      <div class="device-bottom" aria-hidden="true"><span></span></div>
+    </main>
+  </div>
+</body>
+</html>

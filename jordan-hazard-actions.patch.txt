@@ -1,0 +1,404 @@
+diff --git a/apps/worksite-link/app.js b/apps/worksite-link/app.js
+index 3a55eaa..7b5b7ce 100644
+--- a/apps/worksite-link/app.js
++++ b/apps/worksite-link/app.js
+@@ -25,7 +25,20 @@ const hazardDetailWorksite = document.querySelector("#hazard-detail-worksite");
+ const hazardDetailUrgency = document.querySelector("#hazard-detail-urgency");
+ const hazardDetailTime = document.querySelector("#hazard-detail-time");
+ const hazardDetailNote = document.querySelector("#hazard-detail-note");
+-let lastReportButton;
++const hazardDetailStatus = document.querySelector("#hazard-detail-status");
++const hazardBack = document.querySelector("#back-to-hazard-reports");
++const hazardActions = document.querySelector("#hazard-actions");
++const acknowledgeHazard = document.querySelector("#acknowledge-hazard");
++const resolveHazard = document.querySelector("#resolve-hazard");
++const resolveHazardForm = document.querySelector("#resolve-hazard-form");
++const hazardResolutionNote = document.querySelector("#hazard-resolution-note");
++const hazardResolution = document.querySelector("#hazard-resolution");
++const hazardResolutionTime = document.querySelector("#hazard-resolution-time");
++const hazardResolutionText = document.querySelector("#hazard-resolution-text");
++const hazardActionMessage = document.querySelector("#hazard-action-message");
++let reports = [];
++let selectedReport;
++let reportUpdateVersion = 0;
+ let reportListScroll = 0;
+ const reportDateFormat = new Intl.DateTimeFormat(undefined, {
+   dateStyle: "medium",
+@@ -146,28 +159,51 @@ function setReportTime(element, timestamp) {
+   element.textContent = reportDateFormat.format(new Date(timestamp));
+ }
+ 
+-function openHazardDetail(report, trigger) {
+-  lastReportButton = trigger;
+-  reportListScroll = window.scrollY;
++function setReportStatus(element, report) {
++  const status = report.resolvedAt ? "Resolved" : report.acknowledgedAt ? "Acknowledged" : "New";
++  element.textContent = status;
++  element.dataset.status = status.toLowerCase();
++}
++
++function renderHazardDetail(report) {
+   hazardDetailTitle.textContent = report.category;
+   hazardDetailWorksite.textContent = preview.name.textContent;
++  setReportStatus(hazardDetailStatus, report);
+   setReportUrgency(hazardDetailUrgency, report.urgency);
+   setReportTime(hazardDetailTime, report.createdAt);
+   hazardDetailNote.textContent = report.note || "No notes provided.";
++  hazardActions.hidden = Boolean(report.resolvedAt);
++  acknowledgeHazard.hidden = Boolean(report.acknowledgedAt);
++  resolveHazard.hidden = false;
++  resolveHazardForm.hidden = true;
++  hazardResolution.hidden = !report.resolvedAt;
++  if (report.resolvedAt) {
++    setReportTime(hazardResolutionTime, report.resolvedAt);
++    hazardResolutionText.textContent = report.resolutionNote;
++  }
++}
++
++function openHazardDetail(report) {
++  selectedReport = report;
++  reportListScroll = window.scrollY;
++  resolveHazardForm.reset();
++  hazardActionMessage.textContent = "";
++  renderHazardDetail(report);
+   worksiteEditor.hidden = true;
+   hazardDetail.hidden = false;
+   hazardDetailTitle.focus({ preventScroll: true });
+   window.scrollTo(0, 0);
+ }
+ 
+-document.querySelector("#back-to-hazard-reports").addEventListener("click", () => {
++hazardBack.addEventListener("click", () => {
+   hazardDetail.hidden = true;
+   worksiteEditor.hidden = false;
+   window.scrollTo(0, reportListScroll);
+-  (lastReportButton?.isConnected ? lastReportButton : reportsRefresh).focus({ preventScroll: true });
++  const reportButton = reportsList.querySelector('[data-report-id="' + selectedReport.id + '"]');
++  (reportButton || reportsRefresh).focus({ preventScroll: true });
+ });
+ 
+-function renderHazardReports(reports) {
++function renderHazardReports() {
+   reportsCount.textContent = String(reports.length);
+   reportsList.replaceChildren();
+   for (const report of reports) {
+@@ -177,18 +213,22 @@ function renderHazardReports(reports) {
+     const category = document.createElement("strong");
+     const time = document.createElement("time");
+     const urgency = document.createElement("span");
++    const status = document.createElement("span");
+     const chevron = document.createElement("span");
+     button.type = "button";
+     button.className = "hazard-report-button";
++    button.dataset.reportId = report.id;
+     summary.className = "hazard-report-summary";
+     category.textContent = report.category;
+     urgency.className = "report-urgency";
+     setReportUrgency(urgency, report.urgency);
+     setReportTime(time, report.createdAt);
++    status.className = "report-status";
++    setReportStatus(status, report);
+     chevron.className = "hazard-report-chevron";
+     chevron.setAttribute("aria-hidden", "true");
+-    button.addEventListener("click", () => openHazardDetail(report, button));
+-    summary.append(category, urgency, time);
++    button.addEventListener("click", () => openHazardDetail(report));
++    summary.append(category, urgency, status, time);
+     button.append(summary, chevron);
+     row.append(button);
+     reportsList.append(row);
+@@ -196,16 +236,76 @@ function renderHazardReports(reports) {
+   reportsMessage.textContent = reports.length ? "" : "No hazard reports for this worksite yet.";
+ }
+ 
++function hazardReportsPath() {
++  return "/api/worksites/" + encodeURIComponent(worksiteId) + "/hazard-reports";
++}
++
++async function saveHazardAction(action, resolutionNote) {
++  if (hazardBack.disabled) return;
++  const controls = [hazardBack, acknowledgeHazard, resolveHazard, ...resolveHazardForm.elements];
++  controls.forEach((control) => { control.disabled = true; });
++  hazardActionMessage.textContent = "Saving…";
++  let focus;
++  try {
++    const { report } = await requestWorksite(hazardReportsPath() + "/" + encodeURIComponent(selectedReport.id), {
++      method: "PATCH",
++      headers: { Authorization: "Bearer " + editKey, "Content-Type": "application/json" },
++      body: JSON.stringify({ action, resolutionNote }),
++    });
++    reportUpdateVersion += 1;
++    selectedReport = report;
++    reports = reports.map((item) => item.id === report.id ? report : item);
++    renderHazardDetail(report);
++    renderHazardReports();
++    hazardActionMessage.textContent = report.resolvedAt ? "Resolution saved." : "Report acknowledged.";
++    focus = report.resolvedAt ? document.querySelector("#hazard-resolution-title") : resolveHazard;
++  } catch (error) {
++    hazardActionMessage.textContent = error instanceof TypeError
++      ? "Could not reach the worksite service. Try again."
++      : error.message;
++  } finally {
++    controls.forEach((control) => { control.disabled = false; });
++    focus?.focus();
++  }
++}
++
++acknowledgeHazard.addEventListener("click", () => saveHazardAction("acknowledge"));
++resolveHazard.addEventListener("click", () => {
++  acknowledgeHazard.hidden = true;
++  resolveHazard.hidden = true;
++  resolveHazardForm.hidden = false;
++  hazardResolutionNote.focus();
++});
++document.querySelector("#cancel-hazard-resolution").addEventListener("click", () => {
++  acknowledgeHazard.hidden = Boolean(selectedReport.acknowledgedAt);
++  resolveHazardForm.hidden = true;
++  resolveHazard.hidden = false;
++  resolveHazard.focus();
++});
++resolveHazardForm.addEventListener("submit", (event) => {
++  event.preventDefault();
++  const note = hazardResolutionNote.value.trim();
++  if (!note) {
++    hazardActionMessage.textContent = "Enter what was done before resolving the report.";
++    hazardResolutionNote.focus();
++    return;
++  }
++  saveHazardAction("resolve", note);
++});
++
+ async function loadHazardReports() {
+   if (!worksiteId || reportsRefresh.disabled) return;
+ 
+   reportsRefresh.disabled = true;
+   reportsMessage.textContent = "Loading hazard reports…";
++  const version = reportUpdateVersion;
+   try {
+-    const { reports } = await requestWorksite("/api/worksites/" + encodeURIComponent(worksiteId) + "/hazard-reports", {
++    const result = await requestWorksite(hazardReportsPath(), {
+       headers: { Authorization: "Bearer " + editKey },
+     });
+-    renderHazardReports(reports);
++    if (version !== reportUpdateVersion) return;
++    reports = result.reports;
++    renderHazardReports();
+   } catch {
+     reportsMessage.textContent = "Could not load hazard reports. Select Refresh reports to try again.";
+   } finally {
+diff --git a/apps/worksite-link/backend/migrations/0003_hazard_report_actions.sql b/apps/worksite-link/backend/migrations/0003_hazard_report_actions.sql
+new file mode 100644
+index 0000000..2d802f2
+--- /dev/null
++++ b/apps/worksite-link/backend/migrations/0003_hazard_report_actions.sql
+@@ -0,0 +1,3 @@
++ALTER TABLE worksite_hazard_reports ADD COLUMN acknowledged_at TEXT;
++ALTER TABLE worksite_hazard_reports ADD COLUMN resolved_at TEXT;
++ALTER TABLE worksite_hazard_reports ADD COLUMN resolution_note TEXT;
+diff --git a/apps/worksite-link/backend/worker.mjs b/apps/worksite-link/backend/worker.mjs
+index a1a720f..e2f00b6 100644
+--- a/apps/worksite-link/backend/worker.mjs
++++ b/apps/worksite-link/backend/worker.mjs
+@@ -12,6 +12,8 @@ const hazardCategories = new Set([
+   "Vehicle Intrusion", "Dangerous Driver", "Near Miss", "Crash",
+   "Worker Injury", "Unsafe Condition", "Other",
+ ]);
++const reportColumns = "id, category, urgency, note, created_at AS createdAt, " +
++  "acknowledged_at AS acknowledgedAt, resolved_at AS resolvedAt, resolution_note AS resolutionNote";
+ 
+ function json(body, status = 200) {
+   return Response.json(body, {
+@@ -38,6 +40,13 @@ async function getEditorHash(request) {
+   return key ? hashKey(key) : null;
+ }
+ 
++async function canEditWorksite(request, db, worksiteId) {
++  const keyHash = await getEditorHash(request);
++  return keyHash && await db.prepare(
++    "SELECT 1 FROM worksites WHERE id = ? AND edit_key_hash = ?"
++  ).bind(worksiteId, keyHash).first();
++}
++
+ function validateDetails(input) {
+   if (!input || typeof input !== "object") return null;
+ 
+@@ -70,15 +79,11 @@ async function handleHazardReports(request, db, worksiteId) {
+   if (!idPattern.test(worksiteId)) return error("Worksite unavailable.", 404);
+ 
+   if (request.method === "GET") {
+-    const keyHash = await getEditorHash(request);
+-    const editor = keyHash && await db.prepare(
+-      "SELECT 1 FROM worksites WHERE id = ? AND edit_key_hash = ?"
+-    ).bind(worksiteId, keyHash).first();
+-    if (!editor) return error("Edit link is invalid.", 403);
++    if (!await canEditWorksite(request, db, worksiteId)) return error("Edit link is invalid.", 403);
+ 
+     const { results } = await db.prepare(
+-      "SELECT id, category, urgency, note, created_at AS createdAt " +
+-      "FROM worksite_hazard_reports WHERE worksite_id = ? ORDER BY created_at DESC, id DESC"
++      "SELECT " + reportColumns + " FROM worksite_hazard_reports " +
++      "WHERE worksite_id = ? ORDER BY created_at DESC, id DESC"
+     ).bind(worksiteId).all();
+     return json({ reports: results });
+   }
+@@ -114,9 +119,57 @@ async function handleHazardReports(request, db, worksiteId) {
+   return json({ id });
+ }
+ 
++async function updateHazardReport(request, db, worksiteId, reportId) {
++  if (!idPattern.test(worksiteId) || !idPattern.test(reportId)) return error("Report unavailable.", 404);
++  if (request.method !== "PATCH") return error("Method unavailable.", 405);
++  if (!await canEditWorksite(request, db, worksiteId)) return error("Edit link is invalid.", 403);
++  if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
++    return error("Send the report action as JSON.", 415);
++  }
++
++  const input = await request.json().catch(() => null);
++  const action = input?.action;
++  const note = typeof input?.resolutionNote === "string" ? input.resolutionNote.trim() : "";
++  const now = new Date().toISOString();
++  let update;
++
++  if (action === "acknowledge") {
++    update = db.prepare(
++      "UPDATE worksite_hazard_reports SET acknowledged_at = ? " +
++      "WHERE worksite_id = ? AND id = ? AND acknowledged_at IS NULL AND resolved_at IS NULL " +
++      "RETURNING " + reportColumns
++    ).bind(now, worksiteId, reportId);
++  } else if (action === "resolve") {
++    if (!note || note.length > 1000) return error("Enter what was done in 1–1000 characters.", 400);
++    update = db.prepare(
++      "UPDATE worksite_hazard_reports SET resolved_at = ?, resolution_note = ? " +
++      "WHERE worksite_id = ? AND id = ? AND resolved_at IS NULL RETURNING " + reportColumns
++    ).bind(now, note, worksiteId, reportId);
++  } else {
++    return error("Choose a valid report action.", 400);
++  }
++
++  const changed = await update.first();
++  if (changed) return json({ report: changed });
++
++  const current = await db.prepare(
++    "SELECT " + reportColumns + " FROM worksite_hazard_reports WHERE worksite_id = ? AND id = ?"
++  ).bind(worksiteId, reportId).first();
++  if (!current) return error("Report unavailable.", 404);
++  if (action === "resolve" && current.resolutionNote !== note) {
++    return error("This report was already resolved with a different note. Go back and refresh the reports.", 409);
++  }
++  return json({ report: current });
++}
++
+ async function handleApi(request, db, pathname) {
+-  const reportsMatch = /^\/api\/worksites\/([^/]+)\/hazard-reports$/.exec(pathname);
+-  if (reportsMatch) return handleHazardReports(request, db, reportsMatch[1]);
++  const reportsMatch = /^\/api\/worksites\/([^/]+)\/hazard-reports(?:\/([^/]+))?$/.exec(pathname);
++  if (reportsMatch) {
++    const [, worksiteId, reportId] = reportsMatch;
++    return reportId
++      ? updateHazardReport(request, db, worksiteId, reportId)
++      : handleHazardReports(request, db, worksiteId);
++  }
+ 
+   const match = /^\/api\/worksites(?:\/([^/]+)(\/edit)?)?$/.exec(pathname);
+   if (!match) return error("Worksite unavailable.", 404);
+diff --git a/apps/worksite-link/index.html b/apps/worksite-link/index.html
+index 906113e..af595b3 100644
+--- a/apps/worksite-link/index.html
++++ b/apps/worksite-link/index.html
+@@ -229,6 +229,10 @@
+       </div>
+       <section class="panel hazard-detail-card" aria-label="Report details">
+         <dl>
++          <div>
++            <dt>Status</dt>
++            <dd><span id="hazard-detail-status" class="report-status"></span></dd>
++          </div>
+           <div>
+             <dt>Urgency</dt>
+             <dd><span id="hazard-detail-urgency" class="report-urgency"></span></dd>
+@@ -243,6 +247,23 @@
+           </div>
+         </dl>
+       </section>
++      <section class="panel hazard-detail-card hazard-actions" id="hazard-actions" aria-labelledby="hazard-actions-title">
++        <h2 id="hazard-actions-title">Foreman actions</h2>
++        <button type="button" class="secondary-button" id="acknowledge-hazard">Acknowledge</button>
++        <button type="button" class="primary-button" id="resolve-hazard">Resolve</button>
++        <form id="resolve-hazard-form" hidden>
++          <label for="hazard-resolution-note">What was done?</label>
++          <textarea id="hazard-resolution-note" rows="3" maxlength="1000" required></textarea>
++          <button type="submit" class="primary-button" id="save-hazard-resolution">Save resolution</button>
++          <button type="button" class="hazard-detail-back" id="cancel-hazard-resolution">Cancel</button>
++        </form>
++      </section>
++      <section class="panel hazard-detail-card hazard-actions" id="hazard-resolution" hidden>
++        <h2 id="hazard-resolution-title" tabindex="-1">Resolution</h2>
++        <time id="hazard-resolution-time"></time>
++        <p id="hazard-resolution-text"></p>
++      </section>
++      <p id="hazard-action-message" role="status"></p>
+     </main>
+ 
+     <footer>
+diff --git a/apps/worksite-link/styles.css b/apps/worksite-link/styles.css
+index 57e4076..6be3269 100644
+--- a/apps/worksite-link/styles.css
++++ b/apps/worksite-link/styles.css
+@@ -438,7 +438,7 @@ label[for="edit-url"] {
+   font-weight: 750;
+ }
+ 
+-#hazard-report-count:not(:empty), .report-urgency {
++#hazard-report-count:not(:empty), .report-urgency, .report-status {
+   display: inline-block;
+   border-radius: 6px;
+   background: #eaf1fa;
+@@ -497,6 +497,16 @@ label[for="edit-url"] {
+   color: #8d360b;
+ }
+ 
++.report-status[data-status="acknowledged"] {
++  background: #e8f1ff;
++  color: #174a8b;
++}
++
++.report-status[data-status="resolved"] {
++  background: #e4f4ec;
++  color: #245b40;
++}
++
+ .hazard-report-list time, #hazard-reports-message {
+   color: #52657f;
+   font-size: 14px;
+@@ -577,6 +587,31 @@ label[for="edit-url"] {
+   white-space: pre-wrap;
+ }
+ 
++.hazard-actions {
++  margin-top: 16px;
++}
++
++.hazard-actions .primary-button,
++.hazard-actions .secondary-button {
++  margin-top: 12px;
++  min-height: 44px;
++}
++
++.hazard-actions .hazard-detail-back {
++  margin: 0;
++}
++
++#hazard-resolution-time, #hazard-action-message {
++  color: #52657f;
++  font-size: 14px;
++}
++
++#hazard-resolution-text {
++  margin-bottom: 0;
++  overflow-wrap: anywhere;
++  white-space: pre-wrap;
++}
++
+ .app-embedded .app-header,
+ .app-embedded .preview-column,
+ .app-embedded .app-shell > footer {

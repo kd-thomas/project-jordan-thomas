@@ -1,0 +1,1850 @@
+#!/usr/bin/env bash
+# Install the JORDAN field UI in the current checkout.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+app=apps/worksite-link
+jordan_tmp=$(mktemp -d /tmp/jordan-field-ui.XXXXXX)
+trap 'rm -rf -- "$jordan_tmp"' EXIT
+
+cat > "$jordan_tmp/markup.patch" <<'JORDAN_FIELD_MARKUP_PATCH'
+diff --git a/apps/worksite-link/app.js b/apps/worksite-link/app.js
+index 7b5b7ce..caf229f 100644
+--- a/apps/worksite-link/app.js
++++ b/apps/worksite-link/app.js
+@@ -18,6 +18,11 @@ const reportsRefresh = document.querySelector("#refresh-hazard-reports");
+ const reportsMessage = document.querySelector("#hazard-reports-message");
+ const reportsCount = document.querySelector("#hazard-report-count");
+ const reportsList = document.querySelector("#hazard-report-list");
++const worksiteSegments = document.querySelector("#worksite-segments");
++const worksiteDetails = document.querySelector("#worksite-details");
++const reportsSegment = document.querySelector("#show-worksite-reports");
++const detailsSegment = document.querySelector("#show-worksite-details");
++let resizeArrivalMap = () => {};
+ const worksiteEditor = document.querySelector("#worksite-editor");
+ const hazardDetail = document.querySelector("#hazard-detail");
+ const hazardDetailTitle = document.querySelector("#hazard-detail-title");
+@@ -318,6 +323,22 @@ reportsPanel.addEventListener("toggle", () => {
+   if (reportsPanel.open) loadHazardReports();
+ });
+ 
++function showWorksiteSection(showReports) {
++  reportsSegment.setAttribute("aria-pressed", String(showReports));
++  detailsSegment.setAttribute("aria-pressed", String(!showReports));
++  reportsPanel.hidden = !showReports;
++  worksiteDetails.hidden = showReports;
++  if (showReports) {
++    reportsPanel.open = true;
++    loadHazardReports();
++  } else {
++    requestAnimationFrame(resizeArrivalMap);
++  }
++}
++
++reportsSegment.addEventListener("click", () => showWorksiteSection(true));
++detailsSegment.addEventListener("click", () => showWorksiteSection(false));
++
+ function showLinks(worksiteName) {
+   const crewLink = new URL("crew.html", window.location.href);
+   crewLink.searchParams.set("id", worksiteId);
+@@ -329,8 +350,15 @@ function showLinks(worksiteName) {
+   editUrl.value = editorLink.href;
+   shareResult.hidden = false;
+   heading.textContent = "Update worksite";
++  document.querySelector("#worksite-heading-context").textContent = worksiteName;
+   submitButton.textContent = "Save changes";
+-  if (reportsPanel.hidden) {
++  if (window.parent !== window) {
++    if (worksiteSegments.hidden) {
++      worksiteSegments.hidden = false;
++      showWorksiteSection(Boolean(editId));
++      loadHazardReports();
++    }
++  } else if (reportsPanel.hidden) {
+     reportsPanel.hidden = false;
+     loadHazardReports();
+   }
+@@ -399,7 +427,6 @@ async function initializeWorksite() {
+       renderWorksite(saved.details);
+       syncArrivalPoint();
+       showLinks(saved.details.name);
+-      if (window.parent !== window) reportsPanel.open = true;
+       saveMessage.textContent = "";
+       submitButton.disabled = false;
+     } catch (error) {
+@@ -502,6 +529,7 @@ if (typeof L !== "undefined") {
+   }
+ 
+   syncArrivalPoint = updateFromCoordinates;
++  resizeArrivalMap = () => arrivalMap.invalidateSize();
+ 
+   fields.latitude.addEventListener(
+     "change", updateFromCoordinates
+diff --git a/apps/worksite-link/crew.html b/apps/worksite-link/crew.html
+index 926ccd6..cf1eb22 100644
+--- a/apps/worksite-link/crew.html
++++ b/apps/worksite-link/crew.html
+@@ -10,7 +10,7 @@
+   <link rel="stylesheet" href="styles.css">
+   <script src="crew.js" defer></script>
+ </head>
+-<body>
++<body class="worksite-field">
+   <header class="app-header">
+     <div class="brand">
+       <span class="brand-mark">J</span>
+@@ -29,6 +29,38 @@
+       <p id="crew-status" role="status">Arrival information provided by your crew lead.</p>
+     </div>
+ 
++    <details class="panel hazard-panel" id="crew-hazard-panel" hidden>
++      <summary>Report a hazard</summary>
++      <form id="hazard-form" class="hazard-form">
++        <label for="hazard-category">What happened?</label>
++        <select id="hazard-category" required>
++          <option value="">Choose a category</option>
++          <option>Vehicle Intrusion</option>
++          <option>Dangerous Driver</option>
++          <option>Near Miss</option>
++          <option>Crash</option>
++          <option>Worker Injury</option>
++          <option>Unsafe Condition</option>
++          <option>Other</option>
++        </select>
++
++        <label for="hazard-urgency">When is this happening?</label>
++        <select id="hazard-urgency" required>
++          <option value="">Choose an option</option>
++          <option value="active">Happening now</option>
++          <option value="document">Documenting an issue</option>
++        </select>
++
++        <label for="hazard-note">Details (optional)</label>
++        <textarea id="hazard-note" rows="3" maxlength="1000"
++          placeholder="Where on site did it happen? What did you see?"></textarea>
++
++        <p class="help-text">Your report appears in the foreman’s worksite view.</p>
++        <button type="submit" class="primary-button">Submit hazard report</button>
++        <p id="hazard-message" class="save-message" role="status"></p>
++      </form>
++    </details>
++
+     <section id="crew-content" class="panel" hidden>
+       <div class="crew-block">
+         <span class="crew-label">REPORT DATE & TIME</span>
+@@ -66,38 +98,6 @@
+       </div>
+     </section>
+ 
+-    <details class="panel hazard-panel" id="crew-hazard-panel" hidden>
+-      <summary>Report a hazard</summary>
+-      <form id="hazard-form" class="hazard-form">
+-        <label for="hazard-category">What happened?</label>
+-        <select id="hazard-category" required>
+-          <option value="">Choose a category</option>
+-          <option>Vehicle Intrusion</option>
+-          <option>Dangerous Driver</option>
+-          <option>Near Miss</option>
+-          <option>Crash</option>
+-          <option>Worker Injury</option>
+-          <option>Unsafe Condition</option>
+-          <option>Other</option>
+-        </select>
+-
+-        <label for="hazard-urgency">When is this happening?</label>
+-        <select id="hazard-urgency" required>
+-          <option value="">Choose an option</option>
+-          <option value="active">Happening now</option>
+-          <option value="document">Documenting an issue</option>
+-        </select>
+-
+-        <label for="hazard-note">Details (optional)</label>
+-        <textarea id="hazard-note" rows="3" maxlength="1000"
+-          placeholder="Where on site did it happen? What did you see?"></textarea>
+-
+-        <p class="help-text">Your report appears in the foreman’s worksite view.</p>
+-        <button type="submit" class="primary-button">Submit hazard report</button>
+-        <p id="hazard-message" class="save-message" role="status"></p>
+-      </form>
+-    </details>
+-
+     <section class="notice">
+       <strong>Important</strong>
+       <p>
+diff --git a/apps/worksite-link/index.html b/apps/worksite-link/index.html
+index af595b3..7e29d2c 100644
+--- a/apps/worksite-link/index.html
++++ b/apps/worksite-link/index.html
+@@ -19,7 +19,7 @@
+   <link rel="stylesheet" href="styles.css">
+   <script src="app.js" defer></script>
+ </head>
+-<body>
++<body class="worksite-field">
+   <div class="app-shell">
+     <header class="app-header">
+       <div class="brand">
+@@ -36,9 +36,13 @@
+       <div class="page-heading">
+         <span class="eyebrow">WORKSITE MANAGEMENT</span>
+         <h1>Create a worksite</h1>
+-        <p>Give your crew one clear place to find their arrival instructions.</p>
++        <p id="worksite-heading-context">Set the crew’s report time, staging point, and access instructions.</p>
+       </div>
+ 
++      <div id="worksite-segments" class="worksite-segments" role="group" aria-label="Worksite sections" hidden>
++        <button type="button" id="show-worksite-reports" aria-controls="worksite-reports" aria-pressed="false">Hazard reports</button>
++        <button type="button" id="show-worksite-details" aria-controls="worksite-details" aria-pressed="true">Site details</button>
++      </div>
+       <details class="panel hazard-panel" id="worksite-reports" hidden>
+         <summary>Hazard reports <span id="hazard-report-count"></span></summary>
+         <div class="hazard-inbox">
+@@ -48,7 +52,7 @@
+         </div>
+       </details>
+ 
+-      <div class="content-grid">
++      <div class="content-grid" id="worksite-details">
+         <section class="panel">
+           <div class="panel-heading">
+             <h2>Worksite details</h2>
+diff --git a/apps/worksite-link/preview.html b/apps/worksite-link/preview.html
+index ca58d7d..afcf52b 100644
+--- a/apps/worksite-link/preview.html
++++ b/apps/worksite-link/preview.html
+@@ -40,9 +40,13 @@
+             <img src="/assets/media-kit/logos/jordan-mark.png" alt="" width="54" height="54">
+             <span>JORDAN</span>
+           </header>
++          <div class="field-mark" aria-hidden="true">
++            <span class="field-mark-track"></span>
++            <span class="field-mark-signal"></span>
++          </div>
+           <div class="welcome-heading">
+             <h1 tabindex="-1">Sign in to JORDAN</h1>
+-            <p>Choose how you work on site.</p>
++            <p>Choose your role to enter the field workspace.</p>
+           </div>
+ 
+           <div class="role-list">
+@@ -57,7 +61,6 @@
+               <span class="chevron" aria-hidden="true"></span>
+             </button>
+           </div>
+-          <p class="welcome-footer">Demo access is available for both roles.</p>
+         </section>
+ 
+         <section id="login" class="screen inner-screen" hidden>
+@@ -79,12 +82,12 @@
+             <p class="form-error" id="login-error" role="alert" hidden></p>
+             <button type="submit" class="primary-button">Sign in</button>
+           </form>
+-          <aside class="demo-card" aria-label="Demo credentials">
+-            <strong>Demo credentials</strong>
++          <details class="demo-card" open>
++            <summary>Demo credentials</summary>
+             <span id="demo-account"></span>
+             <span>Password <code id="demo-code"></code></span>
+             <button type="button" class="text-button" id="fill-demo">Fill demo credentials</button>
+-          </aside>
++          </details>
+         </section>
+ 
+         <section id="overview" class="screen inner-screen" hidden>
+@@ -96,11 +99,12 @@
+             <button type="button" class="text-button" id="sign-out">Sign out</button>
+           </header>
+           <div class="overview-hero">
++            <span id="overview-role" class="eyebrow"></span>
+             <h1 id="overview-title" tabindex="-1"></h1>
+             <p id="overview-description"></p>
++            <div id="primary-tool" class="primary-tool"></div>
+           </div>
+-          <div id="primary-tool" class="primary-tool"></div>
+-          <h2 id="tools-title">More tools</h2>
++          <h2 id="tools-title">Field tools</h2>
+           <div class="tool-list" id="tools" aria-labelledby="tools-title"></div>
+         </section>
+ 
+@@ -109,10 +113,13 @@
+             <button type="button" class="text-button back-button" id="worksites-back">Back to overview</button>
+           </header>
+           <div class="screen-heading">
+-            <h1 tabindex="-1">Worksites</h1>
+-            <p>Open a saved worksite to see arrival details and hazard reports.</p>
++            <h1 id="worksites-title" tabindex="-1">Worksites</h1>
++            <p id="worksites-description">Open a saved worksite to see arrival details and hazard reports.</p>
++          </div>
++          <div class="worksite-create-row">
++            <h2>Saved worksites</h2>
++            <button type="button" class="primary-button worksite-create" id="new-worksite">New worksite</button>
+           </div>
+-          <button type="button" class="primary-button worksite-create" id="new-worksite">New worksite</button>
+           <p id="saved-worksites-empty" class="worksite-empty">No worksites saved in this browser yet.</p>
+           <div class="tool-list" id="saved-worksites"></div>
+           <details class="worksite-open-link">
+@@ -152,6 +159,7 @@
+           <iframe id="feature-frame" title="JORDAN tool"></iframe>
+         </section>
+       </div>
++      <nav id="app-dock" class="app-dock" aria-label="App navigation" hidden></nav>
+       <div class="device-bottom" aria-hidden="true"><span></span></div>
+     </main>
+   </div>
+diff --git a/apps/worksite-link/preview.js b/apps/worksite-link/preview.js
+index 5553b10..cd3dd73 100644
+--- a/apps/worksite-link/preview.js
++++ b/apps/worksite-link/preview.js
+@@ -33,11 +33,14 @@ const screens = [...document.querySelectorAll(".phone-content > section")];
+ const get = (id) => document.getElementById(id);
+ const frame = get("feature-frame");
+ const phone = document.querySelector(".phone");
++const dock = get("app-dock");
+ const password = get("demo-password");
+ const passwordToggle = get("toggle-password");
+ let role = sessionStorage.getItem(roleStorageKey);
+ let selectedRole;
+ let featureReturnScreen = "overview";
++let featureTab = "home";
++let worksitesTab = "site";
+ let pendingEditor;
+ let savedWorksites = readSavedWorksites();
+ 
+@@ -47,6 +50,12 @@ function show(screenId, focus = true) {
+     screen.hidden = screen.id !== screenId;
+   }
+   const active = get(screenId);
++  const tab = { feature: featureTab, arrival: "site", worksites: worksitesTab }[screenId] || "home";
++  dock.hidden = !Object.hasOwn(roles, role) || ["welcome", "login"].includes(screenId);
++  for (const button of dock.querySelectorAll("button")) {
++    if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
++    else button.removeAttribute("aria-current");
++  }
+   active.scrollTop = 0;
+   if (focus) active.querySelector("h1")?.focus({ preventScroll: true });
+ }
+@@ -91,6 +100,7 @@ function configureEmbeddedPage() {
+   }
+ 
+   if (location.pathname.startsWith("/prototype/")) {
++    doc.documentElement.classList.add("jordan-preview");
+     const theme = doc.createElement("link");
+     theme.rel = "stylesheet";
+     theme.href = "/apps/worksite-link/preview-legacy.css";
+@@ -109,8 +119,15 @@ function configureEmbeddedPage() {
+ 
+ function openFeature(title, path, returnScreen = "overview") {
+   featureReturnScreen = returnScreen;
++  if (returnScreen === "worksites") featureTab = worksitesTab;
++  else if (path.startsWith("/worksite/") || /\/crew(?:\.html)?[?#]/.test(path)) featureTab = "site";
++  else if (/reports\.html|#report/.test(path)) featureTab = "reports";
++  else if (/crew\.html/.test(path)) featureTab = "crew";
++  else featureTab = "home";
+   get("feature-title").textContent = title;
+-  get("feature-back").textContent = returnScreen === "worksites" ? "Worksites" : "Overview";
++  get("feature-back").textContent = returnScreen === "worksites"
++    ? (worksitesTab === "reports" ? "Reports" : "Worksites")
++    : "Overview";
+   frame.title = title;
+   frame.src = path;
+   show("feature");
+@@ -122,7 +139,7 @@ function closeFeature() {
+     if (parseEditorLink(window.location.href)) {
+       history.replaceState(null, "", window.location.pathname + window.location.search);
+     }
+-    renderWorksites();
++    renderWorksites(worksitesTab);
+     return;
+   }
+   show(featureReturnScreen);
+@@ -200,7 +217,14 @@ function createToolCard(label, detail, icon) {
+   return button;
+ }
+ 
+-function renderWorksites() {
++function renderWorksites(tab = "site") {
++  worksitesTab = tab;
++  const review = tab === "reports";
++  get("worksites-title").textContent = review ? "Hazard reports" : "Worksites";
++  get("worksites-description").textContent = review
++    ? "Choose a worksite to review crew reports."
++    : "Open a saved worksite to see arrival details and hazard reports.";
++  get("new-worksite").hidden = review;
+   const legacyLink = sessionStorage.getItem(legacyEditorStorageKey);
+   const legacyEditor = parseEditorLink(legacyLink);
+   if (legacyEditor && !savedWorksites.some((item) => parseEditorLink(item.editUrl).id === legacyEditor.id)) {
+@@ -211,7 +235,7 @@ function renderWorksites() {
+   list.replaceChildren();
+   get("saved-worksites-empty").hidden = savedWorksites.length > 0;
+   for (const { editUrl, name } of savedWorksites) {
+-    const item = createToolCard(name, "Arrival details and hazard reports", "arrival");
++    const item = createToolCard(name, review ? "Review hazard reports" : "Arrival details and hazard reports", review ? "reports" : "arrival");
+     item.addEventListener("click", () => openWorksite(parseEditorLink(editUrl)));
+     list.append(item);
+   }
+@@ -220,10 +244,57 @@ function renderWorksites() {
+   show("worksites");
+ }
+ 
++function openTool(label, path) {
++  if (path === "arrival" || path === "worksites") {
++    frame.removeAttribute("src");
++    if (path === "worksites") renderWorksites();
++    else {
++      get("arrival-error").hidden = true;
++      show("arrival");
++    }
++    return;
++  }
++  openFeature(label, path);
++}
++
++function renderDock(config) {
++  dock.replaceChildren();
++  const site = config.tools[0];
++  const reports = config.tools.find((tool) => /reports\.html$/.test(tool[3]));
++  const crew = config.tools.find((tool) => /crew\.html$/.test(tool[3]));
++  const tabs = [
++    ["home", "Home", "home", () => {
++      frame.removeAttribute("src");
++      show("overview");
++    }],
++    ["site", role === "foreman" ? "Worksites" : "Arrival", site[2], () => openTool(site[0], site[3])],
++    ["reports", "Reports", reports[2], () => {
++      if (role === "foreman") {
++        frame.removeAttribute("src");
++        renderWorksites("reports");
++      } else openTool(reports[0], reports[3]);
++    }],
++    ["crew", "Crew", crew[2], () => openTool(crew[0], crew[3])],
++  ];
++  for (const [tab, label, icon, go] of tabs) {
++    const button = document.createElement("button");
++    button.type = "button";
++    button.dataset.tab = tab;
++    button.setAttribute("aria-label", label + " tab");
++    const symbol = document.createElement("span");
++    symbol.className = "icon icon-" + icon;
++    symbol.setAttribute("aria-hidden", "true");
++    button.append(symbol, label);
++    button.addEventListener("click", go);
++    dock.append(button);
++  }
++}
++
+ function renderOverview(focus = true) {
+   const config = roles[role];
+   const overview = get("overview");
+   overview.dataset.role = role;
++  get("overview-role").textContent = config.label;
+   get("overview-title").textContent = config.title;
+   get("overview-description").textContent = config.description;
+   const tools = get("tools");
+@@ -233,19 +304,11 @@ function renderOverview(focus = true) {
+ 
+   for (const [index, [label, detail, icon, path]] of config.tools.entries()) {
+     const button = createToolCard(label, detail, icon);
+-    button.addEventListener("click", () => {
+-      if (path === "arrival") {
+-        get("arrival-error").hidden = true;
+-        show("arrival");
+-      } else if (path === "worksites") {
+-        renderWorksites();
+-      } else {
+-        openFeature(label, path);
+-      }
+-    });
++    button.addEventListener("click", () => openTool(label, path));
+     (index === 0 ? featured : tools).append(button);
+   }
+ 
++  renderDock(config);
+   show("overview", focus);
+ }
+ 
+@@ -344,7 +407,7 @@ window.addEventListener("message", (event) => {
+ window.addEventListener("storage", (event) => {
+   if (event.key !== worksitesStorageKey) return;
+   savedWorksites = readSavedWorksites();
+-  if (!get("worksites").hidden) renderWorksites();
++  if (!get("worksites").hidden) renderWorksites(worksitesTab);
+ });
+ 
+ frame.addEventListener("load", configureEmbeddedPage);
+JORDAN_FIELD_MARKUP_PATCH
+
+cat > "$jordan_tmp/field-theme.css" <<'JORDAN_CSS_FIELD_THEME_CSS'
+:root {
+  color-scheme: dark;
+  --field-bg: #0b1420;
+  --field-surface: #121f2e;
+  --field-raised: #182839;
+  --field-line: #304359;
+  --field-text: #f0f5fc;
+  --field-muted: #adbed2;
+  --field-blue: #8cc4ff;
+  --field-action: #a6d0ff;
+  --field-ink: #091b2e;
+  --field-amber: #ffc276;
+  --field-green: #a2e3bf;
+  --field-red: #ffaaa6;
+  --field-ease: cubic-bezier(.2, .72, .24, 1);
+}
+
+@keyframes field-enter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+JORDAN_CSS_FIELD_THEME_CSS
+cat > "$jordan_tmp/preview.css" <<'JORDAN_CSS_PREVIEW_CSS'
+@import url("/apps/worksite-link/field-theme.css");
+
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--field-text);
+  background: #080f19;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--field-blue); outline-offset: 3px; }
+h1:focus { outline: none; }
+
+.preview-stage {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(230px, 330px) minmax(0, 436px);
+  align-items: center;
+  justify-content: center;
+  gap: clamp(48px, 9vw, 136px);
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 72% 37%, #1b3249, transparent 58%),
+    linear-gradient(135deg, #141f2d, #080f19 63%);
+}
+
+.preview-context { position: relative; }
+.preview-context::before {
+  content: "";
+  position: absolute;
+  inset: -28px auto -28px -24px;
+  border-left: 1px solid #5570885e;
+}
+.context-brand, .header-brand, .welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 820;
+  letter-spacing: .16em;
+}
+.context-brand { margin-bottom: 52px; font-size: 15px; }
+.context-brand img, .header-brand img, .welcome-brand img {
+  width: var(--mark-size);
+  height: var(--mark-size);
+  flex: none;
+  padding: 3px;
+  object-fit: contain;
+  border-radius: 11px;
+  background: #f8fbff;
+  border: 1px solid #c9d8ee;
+}
+.context-brand img { --mark-size: 46px; }
+.header-brand img { --mark-size: 35px; }
+.welcome-brand img { --mark-size: 42px; }
+.context-label, .eyebrow {
+  color: var(--field-blue);
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.context-title {
+  margin: 10px 0;
+  font-size: clamp(33px, 4.3vw, 59px);
+  font-weight: 760;
+  letter-spacing: -.065em;
+  line-height: 1.02;
+}
+.context-detail { margin: 15px 0 0; color: var(--field-muted); line-height: 1.5; }
+
+.phone {
+  display: flex;
+  flex-direction: column;
+  height: min(860px, calc(100dvh - 48px));
+  min-height: 564px;
+  border: 8px solid #070c13;
+  border-radius: 46px;
+  overflow: hidden;
+  background: var(--field-bg);
+  box-shadow: 0 0 0 1px #5b6a7a, 0 0 0 4px #293645, 0 29px 90px #0009;
+}
+.device-status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 47px;
+  padding: 0 23px;
+  background: #0b1420;
+  font-size: 13px;
+  font-weight: 750;
+}
+.camera {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  width: 98px;
+  height: 24px;
+  border-radius: 40px;
+  background: #050910;
+}
+.device-indicators, .signal { display: flex; align-items: flex-end; gap: 3px; }
+.device-indicators { gap: 7px; align-items: center; }
+.signal i { width: 3px; height: 4px; border-radius: 1px; background: white; }
+.signal i:nth-child(2) { height: 6px; }
+.signal i:nth-child(3) { height: 8px; }
+.signal i:nth-child(4) { height: 10px; }
+.battery { width: 17px; height: 9px; border: 1px solid #fff; border-radius: 2px; position: relative; }
+.battery::before { content: ""; position: absolute; inset: 1px; border-radius: 1px; background: white; }
+.battery::after { content: ""; position: absolute; left: 100%; top: 2px; width: 2px; height: 3px; background: white; }
+
+.phone-content { flex: 1; min-height: 0; display: grid; }
+.screen { min-height: 0; overflow: auto; padding: 19px 20px 25px; overscroll-behavior: contain; }
+.device-bottom { display: grid; place-items: center; flex: 0 0 20px; background: var(--field-bg); }
+.device-bottom span { width: 108px; height: 4px; border-radius: 10px; background: #a2b3c6; }
+
+.welcome { position: relative; isolation: isolate; padding: 19px 23px 26px; overflow-x: hidden; }
+.welcome-road {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 58% 19%, #25496a, transparent 53%);
+}
+.welcome-brand { width: fit-content; font-size: 15px; }
+
+.field-mark {
+  position: relative;
+  isolation: isolate;
+  height: clamp(105px, 20dvh, 192px);
+  margin-top: 15px;
+  overflow: hidden;
+  border: 1px solid #354b62;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 68% 49%, #294b69, #101c2a 77%);
+}
+.field-mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(#7fa7ca20 1px, transparent 1px), linear-gradient(90deg, #7fa7ca20 1px, transparent 1px);
+  background-size: 20px 20px;
+  mask-image: linear-gradient(90deg, transparent, #000 38%, #000);
+}
+.field-mark-track {
+  position: absolute;
+  inset: -21px 22% -28px 29%;
+  transform: skewX(-38deg);
+  border-inline: 2px solid #94b9db99;
+  background:
+    repeating-linear-gradient(180deg, #ffca8a 0 18px, transparent 18px 35px) center / 3px 100% no-repeat,
+    linear-gradient(90deg, #36597794, #182e46 38%, #182e46 61%, #36597794);
+}
+.field-mark-signal {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  top: 43%;
+  left: 50%;
+  border: 2px solid #d9edff;
+  border-radius: 50%;
+  background: #70b7ff;
+  box-shadow: 0 0 0 6px #74c0ff2f, 0 0 22px #7fc5ff;
+}
+.field-mark-signal::after {
+  content: "";
+  position: absolute;
+  inset: -21px;
+  border: 1px solid #badaf580;
+  border-radius: 50%;
+}
+@keyframes beacon {
+  0% { transform: scale(.3); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+.welcome-heading { margin: 24px 0 18px; }
+h1 { margin: 0; font-size: clamp(28px, 7vw, 35px); line-height: 1.06; letter-spacing: -.048em; }
+.welcome-heading h1 { font-size: clamp(33px, 8vw, 43px); letter-spacing: -.058em; }
+.welcome-heading p, .screen-heading p { color: var(--field-muted); line-height: 1.5; margin: 8px 0 0; }
+.role-list, .tool-list { display: grid; gap: 9px; }
+.role-card, .tool-card {
+  width: 100%;
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: 41px minmax(0, 1fr) 10px;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  text-align: left;
+  color: var(--field-text);
+  background: var(--field-surface);
+  border: 1px solid var(--field-line);
+  border-radius: 13px;
+  transition: background .18s ease, border-color .18s ease, transform .16s var(--field-ease);
+}
+.role-card { min-height: 67px; background: #15273a; }
+.role-card:hover, .tool-card:hover { background: #20364e; border-color: #6494bc; }
+.role-card:active, .tool-card:active, .primary-button:active { transform: scale(.98); }
+.role-card strong, .tool-card strong { display: block; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.role-card small, .tool-card small { display: block; margin-top: 4px; font-size: 13px; color: var(--field-muted); line-height: 1.35; }
+.role-card .icon-foreman { color: var(--field-amber); background: #432f26; }
+.chevron { width: 8px; height: 8px; border-top: 2px solid var(--field-blue); border-right: 2px solid var(--field-blue); transform: rotate(45deg); }
+.icon { width: 39px; height: 39px; border-radius: 9px; display: grid; place-items: center; background: #243c55; color: #aad3ff; }
+.icon::before { content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--shape) center / contain no-repeat; }
+.icon-home { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10l9-7 9 7v10H3zM9 20v-6h6v6'/%3E%3C/svg%3E"); }
+.icon-crew { color: #c5e0ff; background: #355c88; }
+.role-card .icon-foreman { color: #ffd49d; background: #655039; }
+.chevron { width: 7px; height: 7px; border-top: 2px solid #4e6c90; border-right: 2px solid #4e6c90; transform: rotate(45deg); }
+.role-card .chevron { border-color: #cadbf1; }
+
+.icon { width: 40px; height: 40px; border-radius: 11px; background: #e6f0ff; color: #1554a7; display: grid; place-items: center; }
+.icon::before { content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--shape) center / contain no-repeat; }
+.icon-crew { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 20v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3m1-15a3 3 0 0 1 0 6m2 2a4 4 0 0 1 3 4v3'/%3E%3C/svg%3E"); }
+.icon-foreman { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 16v-2a8 8 0 0 1 5-7m6 0a8 8 0 0 1 5 7v2M9 11V5h6v6M3 16h18v3H3z'/%3E%3C/svg%3E"); }
+.icon-arrival { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Cpath d='M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E"); }
+.icon-alert { background: #432f26; color: var(--field-amber); --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20L12 3Zm0 6v4m0 3v.1'/%3E%3C/svg%3E"); }
+.icon-reports { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='5' y='4' width='14' height='16' rx='2'/%3E%3Cpath d='M9 9h6m-6 4h6m-6 4h3'/%3E%3C/svg%3E"); }
+
+.screen-header, .feature-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.screen-header .text-button { min-height: 44px; }
+.text-button { padding: 6px 0; color: var(--field-blue); background: transparent; border: 0; font-size: 14px; font-weight: 730; }
+.text-button:hover { text-decoration: underline; }
+.back-button { display: inline-flex; align-items: center; gap: 7px; }
+.back-button::before { content: ""; width: 8px; height: 8px; flex: none; border-bottom: 2px solid currentColor; border-left: 2px solid currentColor; transform: rotate(45deg); }
+.header-brand { font-size: 13px; }
+.screen-heading { margin: 22px 0 23px; }
+#login, #arrival, #worksites { background: linear-gradient(#132439 0%, var(--field-bg) 310px); }
+#login-role-icon { width: 57px; height: 57px; margin-bottom: 14px; border: 1px solid #3b6388; border-radius: 14px; background: #25405e; }
+#login-role-icon::before { width: 27px; height: 27px; }
+#login-role-icon.icon-foreman { color: var(--field-amber); }
+
+form { display: grid; gap: 8px; }
+form label { font-size: 14px; font-weight: 740; }
+form input {
+  min-width: 0;
+  width: 100%;
+  min-height: 49px;
+  border: 1px solid #4b627c;
+  border-radius: 11px;
+  padding: 12px;
+  margin-bottom: 7px;
+  color: var(--field-text);
+  background: #101e2d;
+}
+form input::placeholder { color: var(--field-muted); }
+.password-field { position: relative; }
+.password-field input { padding-right: 120px; }
+.password-field .text-button { position: absolute; inset: 0 12px 7px auto; font-size: 13px; }
+.form-error { margin: 0; color: var(--field-red); font-size: 14px; line-height: 1.4; }
+.primary-button {
+  min-height: 47px;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: var(--field-ink);
+  background: var(--field-action);
+  font-weight: 800;
+  transition: background .18s ease, transform .16s var(--field-ease);
+}
+.primary-button:hover { background: #ceebff; }
+.demo-card, .worksite-open-link { margin-top: 17px; padding: 12px 14px; border: 1px solid var(--field-line); border-radius: 13px; background: var(--field-surface); font-size: 14px; }
+.demo-card summary, .worksite-open-link summary { color: var(--field-blue); cursor: pointer; font-weight: 740; min-height: 27px; }
+.demo-card > span { display: block; margin-top: 4px; color: var(--field-muted); overflow-wrap: anywhere; }
+.demo-card .text-button { min-height: 42px; padding: 0; }
+
+.overview-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 16px 0 18px;
+  padding: 17px 16px 15px;
+  border: 1px solid #406782;
+  border-radius: 18px;
+  background: linear-gradient(122deg, #14283b 20%, #244a6c);
+}
+.overview-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -26px -26px -26px auto;
+  width: 38%;
+  transform: skewX(-36deg);
+  background: repeating-linear-gradient(180deg, #bfdbf07a 0 11px, transparent 11px 24px) center / 2px 100% no-repeat, #829fc41a;
+  border-inline: 1px solid #a5c9f03b;
+  mask-image: linear-gradient(90deg, transparent, #000 85%);
+}
+#overview[data-role="foreman"] .overview-hero .eyebrow { color: var(--field-amber); }
+.overview-hero h1 { margin-top: 6px; font-size: 29px; }
+.overview-hero p { margin: 8px 0 14px; color: #d3e3f4; max-width: 270px; font-size: 14px; line-height: 1.45; }
+.primary-tool .tool-card { min-height: 60px; color: var(--field-ink); background: var(--field-action); border-color: transparent; }
+.primary-tool .tool-card:hover { background: #ceebff; }
+.primary-tool .tool-card small { color: #213d5c; }
+.primary-tool .icon { color: #0e3a66; background: #d4ebff; }
+.primary-tool .chevron { border-color: #213d5c; }
+#tools-title, .worksite-create-row h2 { margin: 0 0 8px; font-size: 16px; }
+.worksite-create-row { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 12px; }
+.worksite-create-row h2 { margin: 0; }
+.worksite-create { min-height: 44px; }
+.worksite-empty { color: var(--field-muted); font-size: 14px; }
+.worksite-open-link form { margin-top: 12px; }
+.example-button { margin-top: 14px; }
+.feature-screen { min-height: 0; display: flex; flex-direction: column; }
+.feature-header { justify-content: flex-start; min-height: 47px; padding: 0 17px; border-bottom: 1px solid var(--field-line); background: var(--field-surface); }
+.feature-header h1 { font-size: 16px; letter-spacing: -.02em; margin-left: auto; }
+#feature-frame { display: block; flex: 1; min-height: 0; width: 100%; border: 0; background: var(--field-bg); }
+
+.app-dock {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 7px 12px 4px;
+  border-top: 1px solid var(--field-line);
+  background: #101d2c;
+}
+.app-dock button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 3px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--field-muted);
+  font-size: 12px;
+  font-weight: 690;
+}
+.app-dock button[aria-current="page"] { background: #263f57; color: #c0e0ff; }
+.app-dock button:hover { background: #23384f; }
+.app-dock .icon { width: 23px; height: 23px; background: transparent; color: inherit; }
+.app-dock .icon::before { width: 18px; height: 18px; }
+.phone:has(.app-dock:not([hidden])) .device-bottom { background: #101d2c; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .screen:not([hidden]) > :not(.welcome-road),
+  .feature-screen:not([hidden]) .feature-header { animation: field-enter .31s var(--field-ease) backwards; }
+  .welcome:not([hidden]) .field-mark { animation-delay: .05s; }
+  .welcome:not([hidden]) .welcome-heading { animation-delay: .10s; }
+  .welcome:not([hidden]) .role-list { animation-delay: .15s; }
+  .welcome:not([hidden]) .field-mark-signal::after { animation: beacon 1.25s .25s var(--field-ease) 2 both; }
+  #login:not([hidden]) form { animation-delay: .06s; }
+  #login:not([hidden]) .demo-card { animation-delay: .11s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .role-card, .tool-card, .primary-button { transition: none; }
+  .role-card:active, .tool-card:active, .primary-button:active { transform: none; }
+}
+@media (max-width: 700px) {
+  .preview-stage { grid-template-columns: minmax(0, 436px); }
+  .preview-context { display: none; }
+}
+@media (max-width: 460px) {
+  .preview-stage { display: block; padding: 0; }
+  .phone { height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .device-status, .device-bottom { display: none; }
+  .screen { padding-top: max(17px, env(safe-area-inset-top)); }
+  .app-dock { padding-bottom: max(5px, env(safe-area-inset-bottom)); }
+}
+JORDAN_CSS_PREVIEW_CSS
+cat > "$jordan_tmp/preview-legacy.css" <<'JORDAN_CSS_PREVIEW_LEGACY_CSS'
+@import url("/apps/worksite-link/field-theme.css");
+
+html.jordan-preview {
+  color-scheme: dark;
+  --surface: var(--field-bg);
+  --surface-2: var(--field-raised);
+  --border: var(--field-line);
+  --text: var(--field-text);
+  --muted: var(--field-muted);
+  --orange: #f8a149;
+  --green: #83d2a8;
+  --yellow: #ffc276;
+  --red: #ffaaa6;
+  --green-soft: #243d35;
+  --yellow-soft: #41332a;
+  --red-soft: #452d33;
+  background: var(--field-bg);
+}
+
+.jordan-preview body { background: var(--field-bg); color: var(--field-text); overscroll-behavior: contain; }
+.jordan-preview :is(.bottom-nav, .foreman-bottom-nav) { display: none; }
+
+.jordan-preview :is(.app-header, .foreman-header, .incident-header) {
+  min-height: 54px;
+  padding-block: 8px;
+  border-color: var(--field-line);
+  color: var(--field-text);
+  background: var(--field-surface);
+}
+.jordan-preview :is(.app-mark, .foreman-header .brand img, .foreman-brand img, .incident-brand img) {
+  padding: 3px;
+  border: 1px solid #c9d8ee;
+  border-radius: 9px;
+  background: #f8fbff;
+}
+.jordan-preview :is(.app-name, .brand strong, .foreman-brand strong, .incident-brand strong) { color: var(--field-text); }
+.jordan-preview :is(.app-subtitle, .brand span, .foreman-brand span, .incident-brand span) { color: var(--field-muted); }
+
+.jordan-preview :is(.foreman-app, .incident-app, .app-shell, .foreman-reports-shell, .foreman-crew-shell) {
+  background: var(--field-bg);
+  box-shadow: none;
+}
+.jordan-preview :is(.zone-status-card, .crew-zone-card, .confirmation-hero, .crew-alert-hero) {
+  border-color: #3f6383;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #14283b, #244a6c);
+  color: var(--field-text);
+}
+.jordan-preview :is(.metric-card, .incident-card, .incident-summary-card, .crew-response-card, .activity-card,
+  .known-context-card, .report-context-card, .hazard-option, .urgency-option, .crew-info-card,
+  .crew-summary-card, .crew-member, .summary-card, .alert-context-card, .crew-table,
+  .report-history-card, .reports-summary-card, .report-detail-panel, .report-table, .detail-panel,
+  .alert-detail-ack-card, .alert-detail-note-card, .alert-detail-photo-card, .alert-detail-status-card,
+  .confirmation-row, .incident-status-option, .supervisor-action) {
+  border-color: var(--field-line);
+  border-radius: 15px;
+  background: var(--field-surface);
+  color: var(--field-text);
+  box-shadow: none;
+}
+
+.jordan-preview :is(.summary-grid > div, .alert-detail-item, .crew-zone-detail, .incident-meta-grid > div,
+  .detail-item, .report-detail-item, .known-context-item, .zone-detail,
+  .selected-hazard-bar, .crew-note, .note-field textarea, .supervisor-note-field textarea) {
+  border-color: var(--field-line);
+  background: var(--field-raised);
+  color: var(--field-text);
+}
+
+.jordan-preview :is(h1, h2, h3, .crew-member-name, .report-history-title, .status-active) {
+  color: var(--field-text);
+}
+.jordan-preview :is(.page-intro, .reports-page-header, .page-heading, .crew-page-header, .incident-page-header) p {
+  color: var(--field-muted);
+}
+.jordan-preview :is(.section-label, .eyebrow, .incident-eyebrow) { color: var(--field-blue); }
+.jordan-preview :is(.hazard-option:hover, .urgency-option:hover, .report-history-card:hover,
+  .report-row:hover, .supervisor-action:hover, .incident-status-option:hover) {
+  background: #243a52;
+  border-color: #6389ae;
+}
+.jordan-preview :is(.hazard-option, .urgency-option, .supervisor-action, .incident-status-option, .filter-button).selected,
+.jordan-preview :is(.hazard-option, .urgency-option, .supervisor-action, .incident-status-option, .filter-button).active {
+  background: #294765;
+  border-color: var(--field-blue);
+  color: var(--field-text);
+}
+
+.jordan-preview :is(.back-button, .incident-back-button, .report-detail-close, .detail-close, .filter-button, .avatar-button, .profile-button) {
+  border-color: var(--field-line);
+  background: var(--field-raised);
+  color: var(--field-blue);
+}
+.jordan-preview :is(.report-row, .crew-row, .detail-copy-section, .report-detail-section) { border-color: var(--field-line); }
+.jordan-preview :is(.report-history-main, .report-primary-copy, .hazard-option-copy, .urgency-option-copy, .crew-member-copy) strong { color: var(--field-text); }
+.jordan-preview :is(.report-history-main, .report-primary-copy, .hazard-option-copy, .urgency-option-copy, .crew-member-copy) small { color: var(--field-muted); }
+.jordan-preview :is(.report-hazard-button, .save-incident-button, .submit-report-button, .primary-action) { border-radius: 12px; }
+.jordan-preview :is(.report-hazard-button:not([disabled]), .save-incident-button:not([disabled]),
+  .submit-report-button:not([disabled]), .primary-action:not([disabled])) {
+  color: var(--field-ink);
+  background: var(--field-action);
+}
+.jordan-preview :is(.report-hazard-button, .submit-report-button) small { color: inherit; }
+.jordan-preview :is(.empty-state, .crew-row, .crew-alert-message, .crew-alert-context, .crew-alert-context > div,
+  .crew-alert-note, .report-row, .report-row.active-report, .detail-copy-section, .detail-copy-section.response) {
+  background: var(--field-surface);
+  color: var(--field-text);
+  border-color: var(--field-line);
+}
+.jordan-preview :is(.report-prompt, .activity-copy strong, .crew-summary-card strong,
+  .reports-summary-card strong, .metric-card strong, .summary-card strong,
+  .alert-detail-item strong, .confirmation-row strong, .foreman-role-copy strong,
+  .crew-response-card strong, .supervisor-action strong, .crew-alert-context strong,
+  .empty-state strong, .crew-info-card strong, .report-row-heading strong,
+  .crew-person strong, .crew-primary strong, .crew-cell strong:not([class]), .incident-status-option strong) {
+  color: var(--field-text);
+}
+.jordan-preview :is(.detail-copy-section p, .crew-alert-message-label, .crew-alert-note p) { color: var(--field-muted); }
+.jordan-preview .no-active-incident { background: #243d35; border-color: #406558; }
+.jordan-preview .no-active-incident :is(span, strong, p) { color: var(--field-green); }
+.jordan-preview .no-active-icon { color: var(--field-ink); background: var(--field-green); }
+.jordan-preview :is(.crew-alert-main-icon, .acknowledge-icon, .alert-detail-ack-icon, .crew-alert-icon) {
+  color: var(--field-ink);
+  background: var(--field-amber);
+}
+.jordan-preview .acknowledge-alert-button { color: var(--field-ink); background: var(--field-amber); }
+.jordan-preview .acknowledge-alert-button :is(strong, small) { color: inherit; }
+.jordan-preview .report-history-icon.monitoring { color: var(--field-amber); background: #41332a; }
+.jordan-preview :focus-visible { outline: 2px solid var(--field-blue); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .jordan-preview :is(.app-main, .foreman-main, .incident-main):not([hidden]) {
+    animation: field-enter .24s var(--field-ease) backwards;
+  }
+}
+JORDAN_CSS_PREVIEW_LEGACY_CSS
+cat > "$jordan_tmp/styles.css" <<'JORDAN_CSS_STYLES_CSS'
+@import url("/apps/worksite-link/field-theme.css");
+
+:root {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  color: #172b47;
+  background: #f3f6fa;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+.app-header {
+  background: #10233f;
+  color: white;
+  padding: 20px max(24px, calc((100vw - 1180px) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  background: #2675e8;
+  border-radius: 9px;
+  color: white;
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.brand strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+
+.brand span:not(.brand-mark) {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: #a9bdd8;
+  margin-top: 4px;
+}
+
+.version {
+  font-size: 10px;
+  color: #9db4d1;
+  letter-spacing: 1px;
+}
+
+main {
+  max-width: 1180px;
+  margin: auto;
+  padding: 48px 24px 80px;
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+  color: #2866be;
+}
+
+.page-heading { margin-bottom: 32px; }
+
+h1 {
+  margin: 10px 0;
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -1.5px;
+}
+
+.page-heading p, .panel-heading p, .preview-subtitle {
+  color: #62748b;
+  line-height: 1.5;
+}
+
+.content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 25px;
+  align-items: start;
+}
+
+.panel {
+  background: white;
+  border: 1px solid #e1e7ef;
+  border-radius: 14px;
+  padding: 30px;
+  box-shadow: 0 10px 35px rgba(16,35,63,.035);
+}
+
+.panel-heading { margin-bottom: 28px; }
+
+h2 { margin: 0 0 8px; font-size: 21px; }
+
+.panel-heading p { margin: 0; font-size: 14px; }
+
+label {
+  display: block;
+  margin: 19px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+input, textarea {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #142741;
+  font: inherit;
+  font-size: 14px;
+}
+
+input:focus, textarea:focus {
+  outline: 3px solid #cfe2ff;
+  border-color: #2675e8;
+}
+
+textarea { resize: vertical; }
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.help-text {
+  color: #738297;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.primary-button, .directions-button {
+  display: block;
+  width: 100%;
+  margin-top: 27px;
+  border: 0;
+  border-radius: 9px;
+  padding: 16px;
+  background: #216be0;
+  color: white;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary-button:hover, .directions-button:hover {
+  background: #1555bb;
+}
+
+.save-message { color: #176644; font-size: 13px; }
+
+.preview-panel > h2 { margin-top: 10px; }
+
+.preview-subtitle { font-size: 13px; }
+
+.preview-card {
+  background: #f7f9fd;
+  padding: 22px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-top: 20px;
+}
+
+.status-label {
+  color: #2565bb;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.preview-card h3 {
+  margin: 12px 0 25px;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+
+.preview-detail {
+  border-top: 1px solid #e0e6ef;
+  padding: 17px 0;
+}
+
+.preview-detail > span {
+  display: block;
+  font-size: 10px;
+  color: #7a8a9f;
+  font-weight: 800;
+  letter-spacing: 1px;
+  margin-bottom: 7px;
+}
+
+.preview-detail strong, .preview-detail p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.directions-button { margin-top: 10px; }
+
+.notice {
+  margin-top: 20px;
+  padding: 20px;
+  background: #edf3fc;
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.notice p { color: #566a84; margin-bottom: 0; }
+
+footer {
+  text-align: center;
+  font-size: 11px;
+  color: #8591a4;
+  padding: 15px 20px 35px;
+}
+
+@media(max-width: 760px) {
+  .content-grid { grid-template-columns: 1fr; }
+  .panel { padding: 22px; }
+  .version { display: none; }
+  main { padding: 30px 15px 60px; }
+}
+
+@media(max-width: 390px) {
+  .form-row { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* Hide unavailable actions until a worksite is saved */
+[hidden] {
+  display: none !important;
+}
+
+/* Interactive arrival location picker */
+
+.map-section {
+  margin-top: 24px;
+}
+
+.map-heading label {
+  margin-bottom: 6px;
+}
+
+.map-heading p {
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: #62748b;
+  line-height: 1.5;
+}
+
+#arrival-map {
+  height: 390px;
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 0;
+  background: #e5eaf0;
+}
+
+.map-status {
+  padding: 12px 0;
+  font-size: 15px;
+  color: #446082;
+  line-height: 1.5;
+}
+
+.advanced-location {
+  border: 1px solid #dce4ef;
+  border-radius: 10px;
+  padding: 15px 18px;
+  margin: 12px 0 24px;
+}
+
+.advanced-location summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  color: #285ba5;
+}
+
+.advanced-location[open] summary {
+  margin-bottom: 12px;
+}
+
+.advanced-location .help-text {
+  margin-bottom: 0;
+}
+
+@media (max-width: 600px) {
+  #arrival-map {
+    height: 310px;
+  }
+}
+
+/* Crew sharing and read-only arrival page */
+
+.share-section {
+  border-top: 1px solid #e1e7ef;
+  margin-top: 30px;
+  padding-top: 25px;
+}
+
+.share-section h3 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+
+.share-section > p {
+  font-size: 15px;
+  color: #62748b;
+  line-height: 1.5;
+}
+
+.secondary-button {
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 18px;
+  background: white;
+  color: #1659bb;
+  border: 2px solid #216be0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.secondary-button:hover {
+  background: #edf4ff;
+}
+
+#share-result {
+  margin-top: 22px;
+}
+
+#share-url,
+#edit-url {
+  font-size: 14px;
+  min-height: 95px;
+  overflow-wrap: anywhere;
+}
+
+label[for="edit-url"] {
+  margin-top: 22px;
+}
+
+.crew-preview-link {
+  display: block;
+  text-align: center;
+  margin-top: 15px;
+  color: #1659bb;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+#share-message {
+  font-size: 14px;
+  color: #176644;
+  line-height: 1.5;
+}
+
+.crew-main {
+  max-width: 760px;
+  padding: 48px 24px 70px;
+}
+
+.crew-heading {
+  margin-bottom: 25px;
+}
+
+.crew-heading p {
+  color: #62748b;
+  font-size: 17px;
+}
+
+.crew-block {
+  padding: 22px 0;
+  border-bottom: 1px solid #e1e7ef;
+}
+
+.crew-block:first-child {
+  padding-top: 0;
+}
+
+.crew-label {
+  display: block;
+  color: #657a96;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  margin-bottom: 10px;
+}
+
+.crew-block strong,
+.crew-block p {
+  display: block;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.crew-main .notice {
+  margin-top: 24px;
+}
+
+.hazard-panel {
+  margin-bottom: 20px;
+}
+
+.crew-main .hazard-panel {
+  margin: 18px 0 0;
+}
+
+.hazard-panel summary {
+  color: #10233f;
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+#hazard-report-count:not(:empty), .report-urgency, .report-status {
+  display: inline-block;
+  border-radius: 6px;
+  background: #eaf1fa;
+  color: #29415e;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#hazard-report-count {
+  margin-left: 4px;
+}
+
+.hazard-form, .hazard-inbox {
+  margin-top: 16px;
+}
+
+.hazard-form select {
+  width: 100%;
+  border: 1px solid #cad7e8;
+  border-radius: 8px;
+  background: #fff;
+  color: #10233f;
+  font: inherit;
+  padding: 10px 12px;
+}
+
+.hazard-form button:disabled, .hazard-inbox button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.hazard-inbox .secondary-button {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+}
+
+.hazard-report-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.hazard-report-list li {
+  border-top: 1px solid #e0e8f2;
+}
+
+.hazard-report-list li:first-child {
+  margin-top: 12px;
+}
+
+.report-urgency-active {
+  background: #fff0e2;
+  color: #8d360b;
+}
+
+.report-status[data-status="acknowledged"] {
+  background: #e8f1ff;
+  color: #174a8b;
+}
+
+.report-status[data-status="resolved"] {
+  background: #e4f4ec;
+  color: #245b40;
+}
+
+.hazard-report-list time, #hazard-reports-message {
+  color: #52657f;
+  font-size: 14px;
+}
+
+.hazard-report-button {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: #10233f;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hazard-report-button:hover {
+  background: #edf5ff;
+}
+
+.hazard-report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.hazard-report-summary time {
+  flex-basis: 100%;
+}
+
+.hazard-report-chevron {
+  flex: 0 0 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-top: 2px solid #3572bb;
+  border-right: 2px solid #3572bb;
+  transform: rotate(45deg);
+}
+
+.hazard-detail-back {
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: #1459bd;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hazard-detail-card dl {
+  margin: 0;
+}
+
+.hazard-detail-card dl > div + div {
+  border-top: 1px solid #e0e8f2;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+.hazard-detail-card dt {
+  color: #52657f;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.hazard-detail-card dd {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hazard-actions {
+  margin-top: 16px;
+}
+
+.hazard-actions .primary-button,
+.hazard-actions .secondary-button {
+  margin-top: 12px;
+  min-height: 44px;
+}
+
+.hazard-actions .hazard-detail-back {
+  margin: 0;
+}
+
+#hazard-resolution-time, #hazard-action-message {
+  color: #52657f;
+  font-size: 14px;
+}
+
+#hazard-resolution-text {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.worksite-field {
+  color-scheme: dark;
+  min-height: 100dvh;
+  background: var(--field-bg);
+  color: var(--field-text);
+  overscroll-behavior: contain;
+}
+
+.app-embedded .app-header,
+.app-embedded .preview-column,
+.app-embedded .app-shell > footer {
+  display: none;
+}
+
+.app-embedded .app-shell > main,
+.app-embedded .crew-main {
+  padding: 17px 15px 30px;
+}
+
+.app-embedded .content-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.worksite-field .page-heading,
+.worksite-field .crew-heading {
+  margin: 0 0 15px;
+  padding: 16px;
+  border: 1px solid #3f6383;
+  border-radius: 16px;
+  background: linear-gradient(118deg, #172d44, #234763);
+}
+
+.worksite-field .page-heading h1,
+.worksite-field .crew-heading h1 {
+  margin: 5px 0 0;
+  font-size: clamp(27px, 7vw, 34px);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.worksite-field .page-heading p,
+.worksite-field .crew-heading p,
+.worksite-field .panel-heading p,
+.worksite-field .preview-subtitle,
+.worksite-field .crew-label,
+.worksite-field .help-text,
+.worksite-field #hazard-reports-message,
+.worksite-field .hazard-report-list time,
+.worksite-field #hazard-resolution-time,
+.worksite-field #hazard-action-message,
+.worksite-field .hazard-detail-card dt {
+  color: var(--field-muted);
+}
+
+.worksite-field .page-heading p,
+.worksite-field .crew-heading p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+
+.worksite-field .panel,
+.worksite-field .preview-card,
+.worksite-field .notice {
+  background: var(--field-surface);
+  color: var(--field-text);
+  border: 1px solid var(--field-line);
+  border-radius: 15px;
+  box-shadow: none;
+}
+
+.app-embedded .panel { padding: 15px 14px; }
+.worksite-field .panel-heading { margin-bottom: 17px; }
+.worksite-field h2 { font-size: 19px; }
+.worksite-field .eyebrow,
+.worksite-field .hazard-detail-back,
+.worksite-field .crew-preview-link,
+.worksite-field .status-label { color: var(--field-blue); }
+.worksite-field .hazard-panel { margin-bottom: 15px; }
+.worksite-field .crew-main .hazard-panel { margin-top: 0; border-color: #81613b; }
+.worksite-field .crew-main .hazard-panel summary { color: var(--field-amber); }
+.worksite-field .hazard-panel summary,
+.worksite-field .hazard-report-button { color: var(--field-text); }
+.worksite-field .hazard-report-button { padding-inline: 6px; }
+.worksite-field .hazard-report-button:hover { background: var(--field-raised); }
+.worksite-field .hazard-report-chevron { border-color: var(--field-blue); }
+.worksite-field .hazard-detail-back { margin-bottom: 7px; }
+.worksite-field .hazard-report-list li,
+.worksite-field .hazard-detail-card dl > div + div,
+.worksite-field .crew-block,
+.worksite-field .preview-detail,
+.worksite-field .share-section { border-color: var(--field-line); }
+.worksite-field .form-row > div { min-width: 0; }
+.worksite-field input, .worksite-field textarea, .worksite-field select {
+  color: var(--field-text);
+  background: var(--field-bg);
+  border: 1px solid #4b627a;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.worksite-field input::placeholder, .worksite-field textarea::placeholder { color: var(--field-muted); }
+.worksite-field .primary-button,
+.worksite-field .navigation-options .directions-button {
+  color: var(--field-ink);
+  background: var(--field-action);
+  border-radius: 11px;
+}
+.worksite-field .primary-button:hover,
+.worksite-field .navigation-options .directions-button:hover { background: #cdeafe; }
+.worksite-field .secondary-button {
+  color: var(--field-blue);
+  background: var(--field-raised);
+  border: 1px solid #526d88;
+  border-radius: 11px;
+}
+.worksite-field .secondary-button:hover { background: #263e55; }
+.worksite-field :focus-visible { outline: 2px solid var(--field-blue); outline-offset: 3px; }
+.worksite-field h1:focus { outline: none; }
+
+.worksite-field .report-status,
+.worksite-field .report-urgency,
+.worksite-field #hazard-report-count:not(:empty) {
+  color: #d2e4f5;
+  background: #31465d;
+}
+.worksite-field .report-urgency-active { color: var(--field-amber); background: #493529; }
+.worksite-field .report-status[data-status="acknowledged"] { color: #c7e1ff; background: #26496a; }
+.worksite-field .report-status[data-status="resolved"] { color: var(--field-green); background: #223f38; }
+.worksite-field .save-message, .worksite-field #share-message { color: var(--field-blue); }
+.worksite-field .advanced-location,
+.worksite-field .navigation-options .directions-button { border-color: var(--field-line); }
+.worksite-field .advanced-location summary { color: var(--field-blue); }
+.worksite-field .map-status { color: var(--field-muted); }
+
+.worksite-segments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 13px;
+  padding: 4px;
+  border: 1px solid var(--field-line);
+  border-radius: 13px;
+  background: var(--field-surface);
+}
+.worksite-segments button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--field-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 740;
+  cursor: pointer;
+}
+.worksite-segments button[aria-pressed="true"] {
+  background: var(--field-action);
+  color: var(--field-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .worksite-field main:not([hidden]),
+  .worksite-field .content-grid:not([hidden]),
+  .worksite-field .hazard-panel[open]:not([hidden]) {
+    animation: field-enter .25s var(--field-ease) backwards;
+  }
+}
+
+@media (max-width: 600px) {
+  .crew-main {
+    padding: 30px 16px 50px;
+  }
+
+  .crew-block strong,
+  .crew-block p {
+    font-size: 18px;
+  }
+}
+
+/* Navigation provider selection */
+
+.navigation-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.navigation-options .directions-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  margin: 0;
+  padding: 12px;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.navigation-options .directions-button:nth-child(2) {
+  background: #173b69;
+}
+
+.navigation-options .directions-button:nth-child(3) {
+  background: #21616c;
+}
+
+@media (max-width: 600px) {
+  .navigation-options {
+    grid-template-columns: 1fr;
+  }
+
+  .navigation-options .directions-button {
+    min-height: 58px;
+    font-size: 17px;
+  }
+}
+JORDAN_CSS_STYLES_CSS
+
+git apply --check "$jordan_tmp/markup.patch"
+jordan_backup=$(mktemp -d /tmp/jordan-field-ui-backup.XXXXXX)
+for file in field-theme.css preview.css preview-legacy.css styles.css; do
+  if [ -f "$app/$file" ]; then
+    cp -- "$app/$file" "$jordan_backup/$file"
+  fi
+done
+git apply "$jordan_tmp/markup.patch"
+for file in field-theme.css preview.css preview-legacy.css styles.css; do
+  cp -- "$jordan_tmp/$file" "$app/$file"
+done
+printf 'JORDAN UI updated. Previous stylesheets are at %s.\n' "$jordan_backup"
