@@ -33,7 +33,7 @@ npx wrangler dev
 node --test 'test/*.test.mjs'   # 26 API tests
 ```
 
-## Steps only Kay can do, in order
+## Setup steps before release, in order
 
 1. **Cloudflare.** Add `projectjordanthomas.com` to your Cloudflare account if it
    is not there. Then:

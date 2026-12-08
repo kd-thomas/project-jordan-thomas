@@ -1,4 +1,4 @@
-# Store listing and review notes (drafts for Kay)
+# Store listing and review notes (drafts)
 
 ## Name and subtitle
 - **Name:** JORDAN: Road Crew Safety
