@@ -435,3 +435,36 @@ if (!openRequestedWorksite() && Object.hasOwn(roles, role)) {
   renderOverview(false);
   if (role === "foreman" && window.location.pathname === "/worksite/") renderWorksites();
 }
+
+// Launch: plays once per session on the sign-in screen. Tap or Skip ends it.
+(function playLaunch() {
+  const launch = get("launch");
+  const welcome = get("welcome");
+  let seen = false;
+  try { seen = sessionStorage.getItem("jordan-launch-seen") === "1"; } catch {}
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!launch || seen || reduced || phone.dataset.screen !== "welcome") return;
+  try { sessionStorage.setItem("jordan-launch-seen", "1"); } catch {}
+
+  let done = false;
+  const finish = (skipped) => {
+    if (done) return;
+    done = true;
+    launch.classList.add("is-leaving");
+    welcome.classList.add("is-arriving");
+    setTimeout(() => {
+      launch.hidden = true;
+      welcome.querySelector("h1")?.focus({ preventScroll: true });
+    }, skipped ? 300 : 0);
+    setTimeout(() => welcome.classList.remove("is-arriving"), 2200);
+  };
+  launch.hidden = false;
+  launch.addEventListener("click", () => finish(true));
+  launch.addEventListener("animationend", (event) => {
+    if (event.target === launch && event.animationName === "launch-exit") finish(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" || event.key === "Enter" || event.key === " ") finish(true);
+  }, { once: true });
+  get("launch-skip").focus({ preventScroll: true });
+})();
