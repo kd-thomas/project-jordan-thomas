@@ -157,3 +157,69 @@ export const STARTER_TALKS = [
       "Talk it over: What would make you call stop today?",
   },
 ];
+
+// Spanish versions of the starter talks. Machine-drafted: have a native
+// Spanish speaker who knows road work review them before release.
+export const STARTER_NOTE_ES = "Contenido inicial de JORDAN. Pida a su responsable de seguridad que lo revise con sus propios procedimientos y su plan de control de tráfico antes de confiar en él.";
+
+export const STARTER_TALKS_ES = [
+  {
+    topic: "struck_by_es", title: "Peligro de ser golpeado en la zona de trabajo",
+    body: "Los vehículos en movimiento, dentro y fuera de la zona de trabajo, son uno de los mayores peligros para las cuadrillas de carretera.\n\n" +
+      "- Sepa dónde está el tráfico. Mírelo de frente cuando pueda y nunca le dé la espalda por mucho tiempo.\n" +
+      "- Quédese dentro del área protegida. No entre a un carril abierto para recoger un cono o una herramienta.\n" +
+      "- Mantenga vacío el espacio de amortiguación. Está ahí para que un vehículo descontrolado tenga lugar para detenerse.\n" +
+      "- Acuerde con su equipo una señal de aviso y una ruta de escape desde donde trabaja.\n" +
+      "- Reporte en JORDAN cada intrusión y cada casi accidente, aunque nadie se lastime. Los patrones son los que llevan a soluciones.\n\n" +
+      "Conversen: ¿A dónde iría si un vehículo entrara ahora mismo por la transición?",
+  },
+  {
+    topic: "backing_es", title: "Trabajar cerca de equipo en reversa",
+    body: "El equipo que retrocede dentro de la zona de trabajo causa muchas lesiones graves, a menudo a personas del mismo equipo.\n\n" +
+      "- Use un señalero al retroceder. El operador se detiene si pierde de vista al señalero.\n" +
+      "- Acuerden las señales de mano antes de empezar el turno.\n" +
+      "- Nunca camine detrás de un vehículo encendido. Primero haga contacto visual con el operador.\n" +
+      "- Planee el trabajo para retroceder lo menos posible.\n" +
+      "- Revise que las alarmas y cámaras de reversa funcionen al inicio de cada turno.\n\n" +
+      "Conversen: ¿En qué parte del sitio de hoy va a retroceder el equipo, y quién hace de señalero?",
+  },
+  {
+    topic: "heat_es", title: "Enfermedad por calor: agua, descanso, sombra",
+    body: "La enfermedad por calor puede llegar rápido sobre el pavimento caliente, y puede matar.\n\n" +
+      "- Tome agua seguido, antes de sentir sed.\n" +
+      "- Descanse a la sombra, más seguido mientras sube el calor.\n" +
+      "- Los trabajadores nuevos y los que regresan necesitan tiempo para acostumbrarse al calor.\n" +
+      "- Conozca las señales: sudor abundante, mareo, dolor de cabeza, calambres, confusión.\n" +
+      "- La confusión, el desmayo o la piel caliente y seca son una emergencia. Llame al 911 y enfríe a la persona de inmediato.\n\n" +
+      "Conversen: ¿Dónde están hoy el agua y la sombra, y quién cuida a quién?",
+  },
+  {
+    topic: "flagging_es", title: "Seguridad del banderero",
+    body: "Los banderos están más cerca del tráfico que nadie. Su instalación tiene que protegerlos.\n\n" +
+      "- Los banderos necesitan capacitación, ropa de alta visibilidad y una paleta de alto/despacio.\n" +
+      "- Párese en el acotamiento, visible para los conductores desde lejos, nunca en el carril abierto.\n" +
+      "- Tenga una ruta de escape y manténgala libre.\n" +
+      "- Las señales de aviso previo deben decir a los conductores que hay un banderero adelante.\n" +
+      "- Rote a los banderos para que sigan alerta, y deténgase si un conductor ignora la paleta. Repórtelo.\n\n" +
+      "Conversen: ¿Cuál es la ruta de escape de cada banderero hoy?",
+  },
+  {
+    topic: "night_es", title: "Visibilidad en el trabajo nocturno",
+    body: "De noche los conductores ven menos, y algunos están cansados o bajo los efectos de algo.\n\n" +
+      "- Use la clase de alta visibilidad que su plan exige para el trabajo nocturno.\n" +
+      "- Ilumine el área de trabajo sin deslumbrar a los conductores.\n" +
+      "- Revise que las señales y los dispositivos reflejen bien antes de empezar.\n" +
+      "- Esté atento a conductores que se desvían hacia las luces.\n" +
+      "- Deje más espacio entre usted y el tráfico cuando pueda.\n\n" +
+      "Conversen: ¿Qué cambia en nuestra instalación esta noche comparado con un turno de día?",
+  },
+  {
+    topic: "stop_work_es", title: "Autoridad para parar el trabajo: cualquiera puede hacerlo",
+    body: "Cualquiera en este equipo puede parar el trabajo si algo se ve inseguro, sin castigo.\n\n" +
+      "- Si ve un peligro que podría lastimar a alguien, pida parar y use Parar el trabajo en JORDAN para que todos se enteren.\n" +
+      "- El trabajo vuelve a empezar solo cuando un supervisor revisó el problema y levantó el paro.\n" +
+      "- Un paro que al final no hacía falta sigue siendo la decisión correcta.\n" +
+      "- JORDAN no reemplaza sus barreras, el control de tráfico ni los procedimientos de emergencia. Le ayuda a avisar más rápido.\n\n" +
+      "Conversen: ¿Qué le haría pedir un paro hoy?",
+  },
+];

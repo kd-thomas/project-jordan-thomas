@@ -244,7 +244,7 @@ async function contractorsScreen() {
       badge: isAdmin() ? h("button", { class: "btn ghost small", type: "button", style: "color:var(--plate-ink)", onClick: act(status, async () => { await api.put("/contractors/" + c.id, { ...c, active: !c.active }); render(); }) }, c.active ? t("Mark inactive") : t("Mark active")) : null,
     }))) : empty(t("No contractors yet.")),
     status, isAdmin() ? form : null,
-    hint(t("Link people to a contractor from People. Their reports and check-ins then show which company they work for."))));
+    hint(t("Link people to a contractor from People, so everyone can see which company each person works for."))));
 }
 
 // ---- Custom roles -----------------------------------------------------------------------------

@@ -211,7 +211,8 @@ test("briefings, training rules and certification reminders", async () => {
   const crewId = await t.crew(a.admin.token, s.id, [w.id]);
   await t.call("POST", "/hazards", { token: w.token, body: { id: crypto.randomUUID(), jobsiteId: s.id, category: "Speeding or dangerous driver", severity: "high", note: "Trucks fast in lane 2" } });
   const talks = await t.call("GET", "/talks", { token: w.token });
-  assert.equal(talks.data.talks.length, 6);
+  assert.equal(talks.data.talks.length, 12);
+  assert.equal(talks.data.talks.filter((x) => x.language === "es").length, 6, "starter talks come in Spanish too");
   const b = await t.call("POST", "/briefings", { token: a.admin.token, body: { jobsiteId: s.id, crewId, talkId: talks.data.talks[0].id } });
   assert.equal(b.status, 201, JSON.stringify(b.data));
   assert.equal(b.data.briefing.siteHazards.length, 1);

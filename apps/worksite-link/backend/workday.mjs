@@ -11,7 +11,7 @@ import {
   supervisorsOf, notify, companyRow, createAlert, audienceFor, presentJobsite, SUPERVISORS, ROLES,
   HAZARD_CATEGORIES, SEVERITIES, EMERGENCY_TYPES,
 } from "./platform.mjs";
-import { STARTER_CHECKLISTS, STARTER_TALKS, STARTER_NOTE } from "./starter-content.mjs";
+import { STARTER_CHECKLISTS, STARTER_TALKS, STARTER_NOTE, STARTER_TALKS_ES, STARTER_NOTE_ES } from "./starter-content.mjs";
 import { enqueueEvent } from "./company.mjs";
 
 // ---- Small helpers --------------------------------------------------------
@@ -883,13 +883,20 @@ async function approveReadiness(request, env, ctx, jobsiteId) {
 
 // ---- Toolbox talks, briefings and training -------------------------------------
 
+// Starter talks in English and Spanish. Each is added once; a company that
+// deletes or archives one does not get it back.
 async function ensureTalks(env, ctx) {
-  const existing = await one(env, "SELECT COUNT(*) AS count FROM talks WHERE company_id = ?", ctx.companyId);
-  if (existing.count) return;
+  const have = new Set((await rows(env, "SELECT topic FROM talks WHERE company_id = ? AND topic IS NOT NULL", ctx.companyId)).map((r) => r.topic));
+  const anyTalks = (await one(env, "SELECT COUNT(*) AS count FROM talks WHERE company_id = ?", ctx.companyId)).count > 0;
+  const missing = [
+    ...(anyTalks ? [] : STARTER_TALKS.map((t) => ({ ...t, language: "en", note: STARTER_NOTE }))),
+    ...STARTER_TALKS_ES.filter((t) => !have.has(t.topic)).map((t) => ({ ...t, language: "es", note: STARTER_NOTE_ES })),
+  ];
+  if (!missing.length) return;
   const stamp = now();
-  await env.DB.batch(STARTER_TALKS.map((t) => stmt(env,
-    "INSERT INTO talks (id, company_id, title, body, language, topic, created_at, updated_at) VALUES (?, ?, ?, ?, 'en', ?, ?, ?)",
-    uuid(), ctx.companyId, t.title, t.body + "\n\n" + STARTER_NOTE, t.topic, stamp, stamp)));
+  await env.DB.batch(missing.map((t) => stmt(env,
+    "INSERT INTO talks (id, company_id, title, body, language, topic, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    uuid(), ctx.companyId, t.title, t.body + "\n\n" + t.note, t.language, t.topic, stamp, stamp)));
 }
 
 async function listTalks(env, ctx) {
