@@ -7,6 +7,7 @@
 import { api, session, net, onChange, load, send, outbox, flush, forgetAll, dropFailed, ApiError } from "./api.js";
 import { h, field, input, select, check, row, badge, empty, skeleton, message, toast, submitter, when, ago, holdButton, qrSvg, currentPosition, vibrate, alarm } from "./ui.js";
 import { t, setLanguage, getLanguage } from "./i18n.js";
+import { registerWorkday, drawFeatures } from "./workday.js";
 
 const SUPERVISORS = ["admin", "foreman"];
 const SEVERITY_LABEL = { low: "Low", medium: "Medium", high: "High", critical: "Critical" };
@@ -77,9 +78,10 @@ function paint(node) { app.replaceChildren(node); }
 
 function tabs() {
   const items = isSupervisor()
-    ? [["/home", "Home", "i-home"], ["/hazards", "Hazards", "i-hazard"], ["/alerts", "Alerts", "i-alert"], ["/sites", "Sites", "i-site"], ["/me", "Me", "i-me"]]
-    : [["/home", "Home", "i-home"], ["/report", "Report", "i-hazard"], ["/alerts", "Alerts", "i-alert"], ["/hazards?view=mine", "Mine", "i-crew"], ["/me", "Me", "i-me"]];
-  const current = "/" + (location.hash.slice(2).split(/[/?]/)[0] || "home");
+    ? [["/home", "Home", "i-home"], ["/hazards", "Hazards", "i-hazard"], ["/alerts", "Alerts", "i-alert"], ["/work", "Work", "i-work"], ["/me", "Me", "i-me"]]
+    : [["/home", "Home", "i-home"], ["/report", "Report", "i-hazard"], ["/alerts", "Alerts", "i-alert"], ["/work", "Work", "i-work"], ["/me", "Me", "i-me"]];
+  let current = "/" + (location.hash.slice(2).split(/[/?]/)[0] || "home");
+  if (!items.some(([href]) => href.split("?")[0] === current)) current = current === "/emergency" ? "/home" : "/work";
   const unacked = state.alerts.filter((a) => a.addressed && a.active && !a.acknowledgedAt).length + (state.unread || 0);
   return h("nav", { class: "tabs", "aria-label": t("Main") },
     items.map(([href, label, icon]) => h("a", {
@@ -256,6 +258,7 @@ on(/^\/home$/, async () => {
     h("p", { class: "muted", style: "margin:0" }, t("No alert does not mean no danger. Follow your traffic control plan, barriers and site procedures.")),
     home.unacknowledgedAlerts ? h("a", { class: "btn small", href: "#/alerts", style: "margin-top:12px" }, t("Open alerts")) : null));
 
+  parts.push(...workdayBlocks(home));
   if (supervisor) parts.push(await foremanPanel(home));
   else parts.push(workerPanel(home));
 
@@ -282,9 +285,55 @@ on(/^\/home$/, async () => {
   paint(screen({ title: t("Today") }, parts));
 });
 
+// Phase 2 items on Home: stop-work, weather, today's shift, things to sign
+// or confirm, readiness and the end-of-shift summary.
+function workdayBlocks(home) {
+  const out = [];
+  const site = home.jobsite;
+  if (home.stopWork) {
+    out.push(h("a", { class: "stop-sign", href: "#/stop-work/" + home.stopWork.id, style: "display:block;text-decoration:none;margin-top:14px" },
+      h("p", { class: "sign-title" }, t("Stop work in effect")), h("p", { style: "margin:0" }, home.stopWork.reason)));
+  }
+  for (const a of home.weather?.alerts ?? []) {
+    out.push(h("a", { class: "warning-sign", href: "#/sites/" + site.id + "/weather", style: "display:block;text-decoration:none;margin-top:14px" }, h("p", { class: "sign-title" }, a.event), h("p", { style: "margin:0" }, a.headline)));
+  }
+  for (const i of home.weather?.indicators ?? []) {
+    out.push(h("a", { class: "warning-sign", href: "#/sites/" + site.id + "/weather", style: "display:block;text-decoration:none;margin-top:14px" }, h("p", { style: "margin:0;font-weight:800" }, i.message)));
+  }
+  const todo = home.toAcknowledge ?? {};
+  const items = [
+    todo.shifts ? row({ title: t(todo.shifts === 1 ? "1 shift change to confirm" : "{n} shift changes to confirm", { n: todo.shifts }), href: "#/schedule", icon: { class: "sev-warning", text: t("Confirm") } }) : null,
+    home.briefingToSign ? row({ title: t("Sign briefing: {title}", { title: home.briefingToSign.title }), href: "#/briefings/" + home.briefingToSign.id, icon: { class: "sev-warning", text: t("Sign") } }) : null,
+    todo.announcements ? row({ title: t("{n} announcements to read", { n: todo.announcements }), href: "#/announcements", icon: { class: "sev-info", text: t("Read") } }) : null,
+    todo.documents ? row({ title: t("{n} safety documents to read", { n: todo.documents }), href: "#/documents", icon: { class: "sev-info", text: t("Read") } }) : null,
+    todo.training ? row({ title: t("{n} training items to finish", { n: todo.training }), href: "#/training", icon: { class: "sev-info", text: t("Train") } }) : null,
+  ].filter(Boolean);
+  if (items.length) out.push(h("h2", {}, t("To do")), h("div", { class: "list" }, items));
+  const shift = home.myShift ?? (isSupervisor() ? home.siteShift : null);
+  if (shift) out.push(row({ title: t("Shift") + ": " + when(shift.startsAt) + " – " + when(shift.endsAt), detail: [shift.jobsiteName, shift.crewName].filter(Boolean).join(" · "), href: "#/schedule/" + shift.id }));
+  if (home.readiness && site) {
+    const r = home.readiness;
+    out.push(row({
+      title: r.approval ? t("Readiness signed off by {name}", { name: r.approval.approvedBy }) : r.checksComplete ? t("Checks done. Readiness not signed off.") : t("{n} required checks not done", { n: r.missing }),
+      detail: t("Records that checks were done. It does not mean the work zone is safe."), href: "#/sites/" + site.id + "/readiness",
+      icon: r.approval ? { class: "status", text: t("Signed") } : { class: "sev-warning", text: t("Open") },
+    }));
+  }
+  if (home.endOfShift) {
+    const e = home.endOfShift;
+    out.push(h("div", { class: "guide", style: "margin-top:14px" }, h("p", { class: "sign-title" }, t("Today")),
+      h("p", { style: "margin:0" }, t("{h} hours on site · {r} reports · {b} briefings signed · {c} checklists", { h: e.hours, r: e.reports, b: e.briefingsSigned, c: e.checklists }))));
+  }
+  return out;
+}
+
 function workerPanel(home) {
   return h("div", { class: "stack", style: "margin-top:16px" },
     h("a", { class: "btn hazard block big", href: "#/report" + (home.jobsite ? "?site=" + home.jobsite.id : "") }, t("Report a hazard")),
+    h("div", { class: "row-actions" },
+      h("a", { class: "btn plain", href: "#/checklists" }, t("Checklists")),
+      h("a", { class: "btn plain", href: "#/schedule" }, t("My schedule")),
+      h("a", { class: "btn stop", href: "#/stop-work/new" + (home.jobsite ? "?site=" + home.jobsite.id : "") }, t("Stop work"))),
     home.jobsite ? holdButton(t("Hold for emergency"), "stop", () => go("/emergency/new?site=" + home.jobsite.id)) : null);
 }
 
@@ -304,7 +353,11 @@ async function foremanPanel(home) {
       h("a", { class: "btn", href: "#/alerts/new" + (site ? "?site=" + site.id : "") }, t("Send alert")),
       h("a", { class: "btn hazard", href: "#/report" + (site ? "?site=" + site.id : "") }, t("Report hazard")),
       site ? h("a", { class: "btn plain", href: "#/sites/" + site.id + "/summary" }, t("Daily summary")) : null,
-      h("a", { class: "btn plain", href: "#/ops" }, t("All jobsites"))),
+      h("a", { class: "btn plain", href: "#/checklists" }, t("Checklists")),
+      h("a", { class: "btn plain", href: "#/briefings/new" }, t("Give briefing")),
+      h("a", { class: "btn plain", href: "#/schedule" }, t("Schedule")),
+      h("a", { class: "btn plain", href: "#/ops" }, t("All jobsites")),
+      h("a", { class: "btn stop", href: "#/stop-work/new" + (site ? "?site=" + site.id : "") }, t("Stop work"))),
     site ? holdButton(t("Hold to declare emergency"), "stop", () => go("/emergency/new?site=" + site.id)) : null);
 }
 
@@ -365,6 +418,15 @@ on(/^\/report$/, async (params) => {
     coords = await currentPosition();
     location.textContent = coords ? t("Location attached (within {m} m).", { m: coords.accuracy }) : t("Location unavailable. Describe where it is instead.");
   });
+  // Or drop a pin on the jobsite map where the hazard is.
+  const pinMap = h("div", { class: "map", hidden: true });
+  const pin = h("button", { class: "btn plain small", type: "button" }, t("Place on map"));
+  pin.addEventListener("click", () => {
+    pinMap.hidden = false;
+    const site = sites.find((x) => x.id === (form.jobsiteId?.value || chosenSite)) ?? {};
+    showMap(pinMap, site, true, (a, b) => { coords = { latitude: Number(a.toFixed(6)), longitude: Number(b.toFixed(6)) }; location.textContent = t("Pin placed on the map."); });
+    pin.remove();
+  });
   const form = h("form", { class: "plate" },
     h("fieldset", { style: "border:0;padding:0;margin:0" }, h("legend", { class: "label" }, t("What is it?")),
       h("div", { class: "choices" }, hazardCategories.map((c) => h("label", { class: "choice" },
@@ -375,7 +437,7 @@ on(/^\/report$/, async (params) => {
     field(t("How serious?"), select("severity", severities.map((s) => [s, t(SEVERITY_LABEL[s])]), "medium")),
     field(t("What happened and where?"), h("textarea", { name: "note", required: true, maxlength: 2000, placeholder: t("Example: barrel line knocked down at the taper, lane 2") })),
     sites.length > 1 ? field(t("Jobsite"), select("jobsiteId", sites.map((s) => [s.id, s.name]), chosenSite)) : h("input", { type: "hidden", name: "jobsiteId", value: chosenSite }),
-    h("div", { class: "row-actions", style: "align-items:center" }, locate, location),
+    h("div", { class: "row-actions", style: "align-items:center" }, locate, pin, location), pinMap,
     check("confidential", t("Keep my name from other workers (supervisors still see it)")),
     h("button", { class: "btn hazard block big", type: "submit" }, t("Send report")));
   submitter(form, async (data) => {
@@ -445,6 +507,14 @@ on(/^\/hazards\/([a-f0-9-]{36})$/, async (hazardId) => {
   if (supervisor && hazard.status === "resolved") buttons.push(h("button", { class: "btn", type: "button", onClick: act("verify") }, t("Verify fix")));
   if (supervisor && ["resolved", "verified"].includes(hazard.status)) buttons.push(h("button", { class: "btn hazard", type: "button", onClick: act("reopen") }, t("Reopen")));
   buttons.push(h("button", { class: "btn ghost", type: "button", onClick: act("comment") }, t("Add comment")));
+  if (supervisor) {
+    buttons.push(h("button", { class: "btn ghost", type: "button", onClick: async () => {
+      status.replaceChildren();
+      if (!note.value) return status.replaceChildren(message("error", t("Write why it needs safety management in the note.")));
+      try { await api.post("/hazards/" + hazardId + "/escalate", { note: note.value }); toast(t("Escalated to admins.")); render(); } catch (error) { status.replaceChildren(message("error", error.message)); }
+    } }, t("Escalate to safety management")));
+    buttons.push(h("a", { class: "btn ghost", href: "#/incidents/new?hazard=" + hazardId + "&site=" + hazard.jobsiteId + "&type=" + (hazard.category === "Vehicle intrusion" ? "vehicle_intrusion" : hazard.category === "Worker injury" ? "injury" : hazard.category === "Crash" ? "crash" : "near_miss") }, t("Open incident record")));
+  }
 
   let assign = null;
   if (supervisor && !["resolved", "verified"].includes(hazard.status)) {
@@ -507,7 +577,7 @@ on(/^\/alerts$/, async (params) => {
 
 on(/^\/alerts\/new$/, async (params) => {
   if (!isSupervisor()) return go("/alerts");
-  const [sites, { crews }] = await Promise.all([jobsiteOptions(), api.get("/crews")]);
+  const [sites, { crews }, { members }] = await Promise.all([jobsiteOptions(), api.get("/crews"), api.get("/company/members")]);
   const templates = [
     ["", t("Write my own")],
     ["Vehicle in work zone|A vehicle has entered the work zone. Move to your safe area now.|emergency", t("Vehicle in work zone")],
@@ -521,7 +591,8 @@ on(/^\/alerts\/new$/, async (params) => {
   const form = h("form", { class: "plate" },
     field(t("Start from"), template),
     field(t("Jobsite"), select("jobsiteId", sites.map((s) => [s.id, s.name]), params.get("site") || state.home?.jobsite?.id)),
-    field(t("Who"), select("crewId", [["", t("Everyone at this jobsite")], ...crews.map((c) => [c.id, c.name])], "")),
+    field(t("Who"), select("crewId", [["", t("Everyone at this jobsite")], ["zone", t("Only people checked in inside the drawn work zone")],
+      ...crews.map((c) => [c.id, t("Crew") + ": " + c.name]), ...members.filter((m) => m.status === "active").map((m) => ["user:" + m.id, t("Only {name}", { name: m.name })])], "")),
     field(t("Severity"), select("severity", [["info", t("Info")], ["warning", t("Warning")], ["emergency", t("Emergency")]], "warning")),
     field(t("Title"), input("title", { required: true, maxlength: 80 })),
     field(t("Message"), h("textarea", { name: "body", required: true, maxlength: 1000 })),
@@ -536,7 +607,11 @@ on(/^\/alerts\/new$/, async (params) => {
     form.severity.value = severity;
   });
   submitter(form, async (data) => {
-    const result = await api.post("/alerts", { ...data, crewId: data.crewId || null, expiresInMinutes: Number(data.expiresInMinutes) });
+    const who = data.crewId;
+    const result = await api.post("/alerts", {
+      ...data, crewId: who && who !== "zone" && !who.startsWith("user:") ? who : null, zoneOnly: who === "zone",
+      userId: who?.startsWith("user:") ? who.slice(5) : null, expiresInMinutes: Number(data.expiresInMinutes),
+    });
     toast(t("Alert sent to {n} people.", { n: result.audienceSize }));
     go("/alerts/" + result.alertId);
   });
@@ -662,7 +737,14 @@ on(/^\/emergency\/([a-f0-9-]{36})$/, async (emergencyId) => {
       h("p", { class: "sign-title" }, (e.drill ? t("Drill") + ": " : "") + t(e.typeLabel)),
       h("p", { style: "margin:0" }, [e.jobsiteName, t("Declared by {name}", { name: e.declaredBy }), when(e.declaredAt)].join(" · ")),
       e.note ? h("p", {}, e.note) : null,
-      e.closedAt ? h("p", { style: "font-weight:900" }, t("Closed {time}: {note}", { time: when(e.closedAt), note: e.closingNote })) : null),
+      e.closedAt ? h("p", { style: "font-weight:900" }, t("Closed {time}: {note}", { time: when(e.closedAt), note: e.closingNote })) : null,
+      e.closedAt && e.workMayResume !== null ? h("p", { style: "font-weight:900" }, e.workMayResume ? t("Work may resume.") : t("Work stays stopped.")) : null,
+      h("p", { style: "margin:8px 0 0" }, e.commanderName ? t("In charge: {name}", { name: e.commanderName }) : t("No one has taken charge in JORDAN yet."))),
+    h("div", { class: "row-actions", style: "margin-top:12px" },
+      isSupervisor() && !e.closedAt && e.commanderUserId !== state.me.user.id ? h("button", { class: "btn plain small", type: "button", onClick: async () => { await api.post("/emergencies/" + emergencyId + "/command"); toast(t("You are in charge.")); render(); } }, t("Take charge")) : null,
+      isSupervisor() ? h("a", { class: "btn plain small", href: "#/emergency/" + emergencyId + "/timeline" }, t("Timeline")) : null,
+      e.closedAt && !e.drill && !e.incidentId ? h("a", { class: "btn plain small", href: "#/incidents/new?emergency=" + emergencyId + "&site=" + e.jobsiteId + "&type=" + (e.type === "vehicle_intrusion" ? "vehicle_intrusion" : e.type === "medical" ? "injury" : "other") }, t("Start post-incident review")) : null,
+      e.incidentId ? h("a", { class: "btn plain small", href: "#/incidents/" + e.incidentId }, t("Incident record")) : null),
   ];
   if (!e.closedAt) {
     parts.push(h("h2", {}, t("Your status")),
@@ -695,8 +777,12 @@ on(/^\/emergency\/([a-f0-9-]{36})$/, async (emergencyId) => {
     const closeForm = h("form", { class: "plate" },
       field(t("Closing note"), h("textarea", { name: "note", required: true, maxlength: 1000, placeholder: t("What happened, who is cared for, and whether work may resume") })),
       data.counts.needsHelp ? check("confirmNeedsHelp", t("I confirm everyone who needed help is being cared for")) : null,
-      h("button", { class: "btn block", type: "submit" }, e.drill ? t("End drill") : t("Close emergency and give all clear")));
-    submitter(closeForm, async (d) => { await api.post("/emergencies/" + emergencyId + "/close", d); toast(t("Closed.")); render(); });
+      h("fieldset", { style: "border:0;padding:0" }, h("legend", { class: "label" }, t("Can work resume?")),
+        h("div", { class: "choices" },
+          h("label", { class: "choice" }, h("input", { type: "radio", name: "resume", value: "yes", required: true }), h("span", {}, t("Yes, work may resume"))),
+          h("label", { class: "choice" }, h("input", { type: "radio", name: "resume", value: "no", required: true }), h("span", {}, t("No, work stays stopped"))))),
+      h("button", { class: "btn block", type: "submit" }, e.drill ? t("End drill") : t("Close emergency")));
+    submitter(closeForm, async (d) => { await api.post("/emergencies/" + emergencyId + "/close", { note: d.note, confirmNeedsHelp: d.confirmNeedsHelp, workMayResume: d.resume === "yes" }); toast(t("Closed.")); render(); });
     parts.push(h("h2", {}, t("Close")), h("p", { class: "muted" }, t("Close only when the scene is safe and everyone is accounted for under your company's procedure.")), closeForm);
   }
   paint(screen({ title: e.closedAt ? t("Emergency closed") : t("Emergency"), back: "/home" }, parts));
@@ -714,7 +800,7 @@ function scheduleRefresh(ms) {
 
 on(/^\/sites$/, async () => {
   const { data } = await load("jobsites", "/jobsites");
-  paint(screen({ title: t("Jobsites") },
+  paint(screen({ title: t("Jobsites"), back: "/work" },
     isSupervisor() ? h("div", { class: "row-actions", style: "margin-bottom:14px" },
       h("a", { class: "btn", href: "#/sites/new" }, t("New jobsite")),
       h("a", { class: "btn plain", href: "#/crews" }, t("Crews")),
@@ -743,8 +829,19 @@ on(/^\/sites\/([a-f0-9-]{36})$/, async (siteId) => {
       isSupervisor() ? h("a", { class: "btn plain", href: "#/sites/" + s.id + "/roster" }, t("Roster")) : null,
       isSupervisor() ? h("a", { class: "btn plain", href: "#/sites/" + s.id + "/summary" }, t("Daily summary")) : null,
       isSupervisor() ? h("a", { class: "btn ghost", href: "#/sites/" + s.id + "/edit" }, t("Edit")) : null),
+    h("div", { class: "list", style: "margin-top:14px" },
+      row({ title: t("Weather"), detail: t("National Weather Service forecast and warnings"), href: "#/sites/" + s.id + "/weather" }),
+      row({ title: t("Work zone map"), detail: t("Zone outline, restricted areas, staging, access routes"), href: "#/sites/" + s.id + "/zones" }),
+      isSupervisor() ? row({ title: t("Readiness"), detail: t("Required checks and sign-off before work"), href: "#/sites/" + s.id + "/readiness" }) : null,
+      row({ title: t("Safety documents"), href: "#/documents" }),
+      isSupervisor() ? row({ title: t("Shift handoffs"), href: "#/sites/" + s.id + "/handoffs" }) : null,
+      isSupervisor() ? row({ title: t("History"), detail: t("Everything recorded at this jobsite"), href: "#/sites/" + s.id + "/history" }) : null,
+      isSupervisor() ? row({ title: t("Duplicate as a new jobsite"), detail: t("Copies details and drawn zones"), onClick: async () => { const r = await api.post("/jobsites/" + s.id + "/duplicate", {}); toast(t("Copy created.")); go("/sites/" + r.jobsite.id + "/edit"); } }) : null),
     h("div", { style: "margin-top:14px" }, checkinControl({ jobsite: s, checkin: state.home?.checkin }))));
-  if (s.latitude != null) showMap(mapEl, s, false);
+  if (s.latitude != null) showMap(mapEl, s, false).then(async (map) => {
+    if (!map) return;
+    try { drawFeatures(window.L, map, (await api.get("/jobsites/" + s.id + "/features")).features); } catch {}
+  });
 });
 
 async function leaflet() {
@@ -774,8 +871,10 @@ async function showMap(el, site, editable, onPick) {
       });
     }
     setTimeout(() => map.invalidateSize(), 50);
+    return map;
   } catch {
     el.replaceChildren(empty(t("Map unavailable offline. Coordinates still work.")));
+    return null;
   }
 }
 
@@ -950,6 +1049,7 @@ on(/^\/team$/, async () => {
           await api.post("/company/join-code"); render();
         } }, t("New code")) : null)));
   }
+  parts.push(h("a", { class: "btn plain block", href: "#/team/invite", style: "margin-top:14px" }, t("Invite people or import a spreadsheet")));
   parts.push(h("h2", {}, t("People ({n})", { n: members.length })),
     h("div", { class: "list" }, members.map((m) => {
       if (role !== "admin") return row({ title: m.name, detail: t(m.role) + (m.status !== "active" ? " · " + t("Deactivated") : "") });
@@ -998,12 +1098,17 @@ on(/^\/me$/, async () => {
     h("div", { class: "list" },
       row({ title: memberships.find((m) => m.companyId === state.me.companyId)?.companyName ?? "", detail: memberships.length > 1 ? t("Switch or join another company") : t("Join another company"), href: "#/company" }),
       isSupervisor() ? row({ title: t("Team and join code"), href: "#/team" }) : null,
+      row({ title: t("Notifications"), detail: t("Choose which routine updates you get"), href: "#/me/notifications" }),
+      row({ title: t("My attendance"), href: "#/me/attendance" }),
+      row({ title: t("Training and certifications"), href: "#/training" }),
       row({ title: t("Signed-in devices"), detail: t("See and sign out other phones"), href: "#/me/devices" }),
       row({ title: t("Waiting to send"), detail: t("{n} items", { n: outbox().length }), href: "#/me/outbox" })),
     h("h2", {}, t("Help")),
     h("div", { class: "list" },
       row({ title: t("What JORDAN can and cannot do"), href: "#/limits" }),
       row({ title: t("Help and support"), href: "#/help" }),
+      row({ title: t("Send feedback or report a bug"), href: "#/feedback" }),
+      row({ title: t("What's new"), href: "#/releases" }),
       row({ title: t("Privacy Policy"), href: "/apps/jordan/privacy.html" }),
       row({ title: t("Terms"), href: "/apps/jordan/terms.html" })),
     h("div", { class: "stack", style: "margin-top:22px" },
@@ -1085,6 +1190,7 @@ on(/^\/help$/, () => {
 
 // ---- Start --------------------------------------------------------------------------
 
+registerWorkday({ on, go, render, paint, screen, state, isSupervisor, jobsiteOptions, showMap, leaflet, scheduleRefresh });
 launch();
 render();
 setInterval(() => { if (!document.hidden) pollAlerts(); }, 15000);
