@@ -6,7 +6,7 @@
 // Same rules as the rest of the app: never a "you are safe" status, and
 // JORDAN supports traffic control, barriers and procedures, never replaces them.
 
-import { api, send, download } from "./api.js";
+import { api, send, download, load, recall, net } from "./api.js";
 import { h, field, input, select, check, row, badge, empty, message, toast, submitter, when, ago, holdButton, currentPosition } from "./ui.js";
 import { t } from "./i18n.js";
 import { photoPicker, releaseUploads } from "./photos.js";
@@ -67,6 +67,7 @@ export function registerWorkday(app) {
   on(/^\/stop-work\/([a-f0-9-]{36})$/, stopWorkScreen);
   on(/^\/announcements$/, announcementsScreen);
   on(/^\/announcements\/new$/, newAnnouncement);
+  on(/^\/emergency-info$/, emergencyInfoScreen);
   on(/^\/documents$/, documentsScreen);
   on(/^\/documents\/edit\/(new|[a-f0-9-]{36})$/, editDocument);
   on(/^\/insights$/, insightsScreen);
@@ -795,6 +796,68 @@ async function newAnnouncement() {
     h("button", { class: "btn block big", type: "submit" }, t("Send")));
   submitter(form, async (d) => { await api.post("/announcements", { ...d, jobsiteId: d.jobsiteId || null }); toast(t("Sent.")); go("/announcements"); });
   paint(screen({ title: t("New announcement"), back: "/announcements", lead: t("For urgent danger on site, send an alert instead.") }, form));
+}
+
+// ---- Emergency information, kept on the phone -----------------------------------------
+//
+// What a worker needs when something goes wrong and there is no signal: 911,
+// the assembly point, who to call, and the emergency action plan text. It is
+// refreshed in the background whenever JORDAN is online, and stored encrypted.
+
+const PLAN_KINDS = ["emergency_action_plan", "site_safety_plan", "traffic_control_plan"];
+let lastPrefetch = 0;
+export function prefetchEmergencyInfo(siteId) {
+  if (!siteId || !net.online || Date.now() - lastPrefetch < 15 * 60e3) return;
+  lastPrefetch = Date.now();
+  Promise.all([
+    load("site-" + siteId, "/jobsites/" + siteId),
+    load("contacts-" + siteId, "/emergency-contacts?jobsiteId=" + siteId),
+    load("documents-" + siteId, "/documents?jobsiteId=" + siteId),
+    load("jobsites", "/jobsites"), // So a hazard can be reported offline.
+  ]).catch(() => { lastPrefetch = 0; });
+}
+
+const minutesText = (m) => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+
+async function emergencyInfoScreen() {
+  const siteId = state.home?.jobsite?.id ?? recall("home")?.value?.jobsite?.id;
+  const call = h("a", { class: "btn stop block big", href: "tel:911", style: "margin-bottom:14px" }, t("Call 911"));
+  if (!siteId) return paint(screen({ title: t("Emergency information"), back: "/home" }, call, empty(t("You are not on a jobsite yet. Your foreman assigns you."))));
+  const safe = (p) => p.catch(() => null);
+  const [site, contacts, documents] = await Promise.all([
+    safe(load("site-" + siteId, "/jobsites/" + siteId)),
+    safe(load("contacts-" + siteId, "/emergency-contacts?jobsiteId=" + siteId)),
+    safe(load("documents-" + siteId, "/documents?jobsiteId=" + siteId)),
+  ]);
+  const s = site?.data.jobsite;
+  const stale = [site, contacts, documents].filter(Boolean).find((x) => x.stale);
+  const plans = (documents?.data.documents ?? []).filter((d) => PLAN_KINDS.includes(d.kind));
+  const people = contacts?.data.contacts ?? [];
+  const detail = (label, value) => value ? h("p", { style: "margin:6px 0 0" }, h("strong", {}, label + ": "), h("span", { style: "white-space:pre-wrap" }, value)) : null;
+  paint(screen({ title: t("Emergency information"), back: "/home", lead: t("Saved on this phone so it opens without signal. Follow your site's emergency procedure.") },
+    call,
+    stale ? message("error", t("Offline. Showing what JORDAN had at {time}.", { time: when(stale.savedAt) })) : null,
+    !site && !contacts && !documents ? message("error", t("Not saved on this phone yet. Open this screen once with signal.")) : null,
+    s ? h("div", { class: "guide" },
+      h("p", { class: "sign-title" }, s.name),
+      detail(t("Address"), s.address),
+      detail(t("Assembly point"), s.assemblyPoint),
+      s.assemblyLatitude != null ? detail(t("Assembly point location"), s.assemblyLatitude.toFixed(5) + ", " + s.assemblyLongitude.toFixed(5)) : null,
+      detail(t("Site emergency contacts"), s.emergencyContacts),
+      detail(t("Safety notes"), s.safetyNotes)) : null,
+    people.length ? [h("h2", {}, t("Who to call")), h("div", { class: "list" }, people.map((c) => row({
+      title: c.name + (c.role ? " · " + c.role : ""),
+      detail: [c.phone, contacts.stale ? null : c.onDutyNow ? t("On duty now") : null, c.startMinute != null && !(c.startMinute === 0 && c.endMinute === 1440) ? minutesText(c.startMinute) + "–" + minutesText(c.endMinute) : null, c.jobsiteName ?? t("Whole company")].filter(Boolean).join(" · "),
+      badge: c.phone ? h("a", { class: "btn small", href: "tel:" + c.phone.replace(/[^0-9+]/g, "") }, t("Call")) : h("span"),
+    })))] : null,
+    h("h2", {}, t("Plans")),
+    plans.length ? h("div", { class: "stack" }, plans.map((d) => h("div", { class: "plate" },
+      h("p", { class: "sign-title" }, d.title),
+      h("p", { class: "muted", style: "margin-top:0" }, [t(d.kindLabel), "v" + d.version, when(d.createdAt)].join(" · ")),
+      d.body ? h("div", { class: "prose" }, d.body) : null,
+      d.link ? h("p", {}, h("a", { href: d.link, target: "_blank", rel: "noopener noreferrer" }, t("Open linked file (needs signal)"))) : null)))
+      : empty(isSupervisor() ? t("No emergency action plan yet. Add one in Safety documents so crews have it offline.") : t("No emergency action plan has been added for this jobsite.")),
+    isSupervisor() ? h("a", { class: "btn plain block", href: "#/documents/edit/new", style: "margin-top:12px" }, t("Add a plan")) : null));
 }
 
 async function documentsScreen() {

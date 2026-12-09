@@ -7,7 +7,7 @@
 import { api, session, net, onChange, load, send, outbox, flush, forgetAll, dropFailed, ApiError, ready } from "./api.js";
 import { h, field, input, select, check, row, badge, empty, skeleton, message, toast, submitter, when, ago, holdButton, qrSvg, currentPosition, vibrate, alarm, dictation } from "./ui.js";
 import { t, setLanguage, getLanguage } from "./i18n.js";
-import { registerWorkday, drawFeatures } from "./workday.js";
+import { registerWorkday, drawFeatures, prefetchEmergencyInfo } from "./workday.js";
 import { photoPicker, queuedUploads, dropUpload, releaseUploads } from "./photos.js";
 import { registerCompany, needsSecondStep, locationSharingControl, stopLocationSharing, hazardExtras, siteRows, noticesBanner } from "./company.js";
 
@@ -47,7 +47,8 @@ async function render() {
     if (!["/welcome", "/signin", "/signin/code", "/register", "/help", "/limits", "/status"].includes(path)) return go("/welcome");
   } else if (!state.me) {
     try {
-      state.me = await api.get("/me");
+      // Opening JORDAN with no signal uses the last copy saved on this phone.
+      state.me = (await load("me", "/me")).data;
       setLanguage(state.me.user.language);
     } catch (error) {
       if (!session.token) return go("/welcome");
@@ -242,6 +243,7 @@ on(/^\/home$/, async () => {
   paint(screen({ title: t("Today") }, skeleton(3)));
   const { data: home, savedAt, stale } = await load("home", "/home");
   state.home = home;
+  if (!stale) prefetchEmergencyInfo(home.jobsite?.id);
   state.unread = home.unreadNotifications || 0;
   const supervisor = isSupervisor();
   const site = home.jobsite;
@@ -277,6 +279,7 @@ on(/^\/home$/, async () => {
       site.assemblyPoint ? h("p", { style: "margin:4px 0 0" }, t("Assembly point") + ": " + site.assemblyPoint) : null,
       h("div", { class: "row-actions", style: "margin-top:12px" },
         h("a", { class: "btn plain small", href: "#/sites/" + site.id }, t("Site details")),
+        h("a", { class: "btn plain small", href: "#/emergency-info" }, t("Emergency info")),
         home.crew?.foremanPhone ? h("a", { class: "btn plain small", href: "tel:" + home.crew.foremanPhone }, t("Call foreman")) : null)));
     parts.push(checkinControl(home));
   } else {
@@ -409,8 +412,14 @@ async function meta() {
 }
 
 async function jobsiteOptions() {
-  const { data } = await load("jobsites", "/jobsites");
-  return data.jobsites.filter((s) => s.status !== "closed");
+  try {
+    const { data } = await load("jobsites", "/jobsites");
+    return data.jobsites.filter((s) => s.status !== "closed");
+  } catch (error) {
+    // No signal and no saved list: today's jobsite is enough to report a hazard.
+    if (error.status === 0 && state.home?.jobsite) return [state.home.jobsite];
+    throw error;
+  }
 }
 
 on(/^\/report$/, async (params) => {

@@ -3,7 +3,7 @@
 // last brief they loaded and say when it is out of date.
 // Map tiles someone has already looked at are kept so jobsite maps still
 // draw with no signal (up to TILE_LIMIT tiles, oldest dropped first).
-const CACHE = "jordan-shell-v4"; // Bump on every release so phones drop the old app files.
+const CACHE = "jordan-shell-v5"; // Bump on every release so phones drop the old app files.
 const TILES = "jordan-tiles-v1";
 const TILE_LIMIT = 1500;
 const SHELL = [
@@ -28,8 +28,9 @@ const SHELL = [
   "/apps/worksite-link/preview.js",
   "/apps/worksite-link/preview.css",
   "/apps/worksite-link/field-theme.css",
-  "/apps/worksite-link/offline.html",
-  "/apps/worksite-link/privacy.html",
+  "/apps/jordan/vendor/qrcode.js",
+  "/apps/jordan/privacy.html",
+  "/apps/jordan/doc.css",
   "/apps/worksite-link/icons/jordan-mark-128.png",
   "/apps/worksite-link/icons/jordan-app-192.png",
   "/apps/worksite-link/vendor/leaflet/leaflet.css",
@@ -40,8 +41,14 @@ const SHELL = [
   "/apps/worksite-link/vendor/fonts/dotgothic16-latin-400-normal.woff2",
 ];
 
+// Each file is fetched on its own, so one missing file never leaves the
+// phone without an offline copy of everything else.
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(SHELL.map((path) => cache.add(path).catch(() => {})));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -71,7 +78,7 @@ self.addEventListener("fetch", (event) => {
         const cache = await caches.open(CACHE);
         return (await cache.match(url.pathname + url.search, { ignoreSearch: url.pathname === "/worksite/crew.html" }))
           || (await cache.match(url.pathname, { ignoreSearch: true }))
-          || cache.match("/apps/worksite-link/offline.html");
+          || cache.match("/");
       }
     })());
     return;
