@@ -44,7 +44,7 @@ async function render() {
 
   if (!session.token) {
     if (path === "/join" && params.get("code")) { try { sessionStorage.setItem("jordan.pendingCode", params.get("code")); } catch {} }
-    if (!["/welcome", "/signin", "/signin/code", "/register", "/help", "/limits", "/status"].includes(path)) return go("/welcome");
+    if (!["/welcome", "/signin", "/signin/code", "/register", "/help", "/limits", "/status", "/forgot", "/reset"].includes(path)) return go("/welcome");
   } else if (!state.me) {
     try {
       // Opening JORDAN with no signal uses the last copy saved on this phone.
@@ -178,7 +178,37 @@ on(/^\/signin$/, () => {
     afterSignIn();
   });
   paint(screen({ title: t("Sign in"), back: "/welcome", tabs: false }, form,
-    h("p", { class: "muted" }, t("Forgot your password? Ask your company admin to reset your access, or email support. Email reset links arrive in a later update."))));
+    h("p", {}, h("a", { href: "#/forgot" }, t("Forgot your password?")))));
+});
+
+on(/^\/forgot$/, async () => {
+  const { emailConfigured } = await meta();
+  if (!emailConfigured) {
+    return paint(screen({ title: t("Forgot your password?"), back: "/signin", tabs: false },
+      h("p", { class: "lead" }, t("Ask your company admin to reset your access, or contact JORDAN support."))));
+  }
+  const form = h("form", { class: "plate" },
+    field(t("Email"), input("email", { type: "email", autocomplete: "email", required: true, inputmode: "email" })),
+    h("button", { class: "btn block big", type: "submit" }, t("Email me a reset link")));
+  submitter(form, async (data, status) => {
+    await api.post("/auth/reset/request", data);
+    status.replaceChildren(message("notice", t("If that email has a JORDAN account, a reset link is on its way. Check your inbox.")));
+  });
+  paint(screen({ title: t("Forgot your password?"), back: "/signin", tabs: false }, form));
+});
+
+on(/^\/reset$/, (params) => {
+  const form = h("form", { class: "plate" },
+    field(t("New password"), input("password", { type: "password", autocomplete: "new-password", required: true, minlength: 10 }), t("At least 10 characters.")),
+    h("button", { class: "btn block big", type: "submit" }, t("Save new password")));
+  submitter(form, async (data) => {
+    await api.post("/auth/reset", { token: params.get("token"), password: data.password });
+    session.set(null);
+    forgetAll();
+    toast(t("Password changed. Sign in with the new one."));
+    go("/signin");
+  });
+  paint(screen({ title: t("Choose a new password"), back: "/signin", tabs: false }, form));
 });
 
 on(/^\/register$/, () => {

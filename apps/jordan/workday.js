@@ -994,6 +994,8 @@ async function settingsScreen() {
       jurisdiction ? t(jurisdiction.summary) : t("Used to point incident reporters to the right safety agency.")),
     check("requireAdminMfa", t("Require two-step sign-in for every admin"), s.requireAdminMfa),
     check("allowAnonymousReports", t("Accept anonymous hazard reports"), s.allowAnonymousReports),
+    check("textUnanswered", t("Text people who have not answered an emergency alert"), s.textUnanswered),
+    hint(t("Sent when an emergency alert escalates, to people with a phone number in their profile. Needs a text-message provider; your provider charges per text.")),
     hint(t("Workers can choose to send a report without their name. No one, admins included, can see who sent it or follow up with them.")),
     hint(t("Turn on two-step sign-in for yourself first, in Me, Security.")),
     h("button", { class: "btn block", type: "submit" }, t("Save settings")));
@@ -1046,7 +1048,8 @@ async function inviteScreen() {
     h("div", { class: "grid-2" }, field(t("Role"), select("role", [["worker", t("worker")], ["foreman", t("foreman")], ...(state.me.role === "admin" ? [["admin", t("admin")]] : [])], "worker")),
       field(t("Crew"), select("crewId", [["", t("None")], ...crews.map((c) => [c.id, c.name])], ""))),
     h("button", { class: "btn plain", type: "submit" }, t("Add invitation")));
-  submitter(single, async (d) => { await api.post("/company/invitations", { people: [{ ...d, crewId: d.crewId || null }] }); toast(t("Added. Share the join code with them.")); render(); });
+  const sentNote = (r) => r.emailed ? t("Invitation emailed.") : r.texted ? t("Invitation texted.") : t("Added. Share the join code with them.");
+  submitter(single, async (d) => { const r = await api.post("/company/invitations", { people: [{ ...d, crewId: d.crewId || null }] }); toast(sentNote(r)); render(); });
   const file = h("input", { type: "file", accept: ".csv,text/csv", "aria-label": t("Spreadsheet file") });
   file.addEventListener("change", act(status, async () => {
     const rows = parseCsv(await file.files[0].text());
@@ -1059,7 +1062,7 @@ async function inviteScreen() {
       crewId: cr >= 0 ? crews.find((c) => c.name.toLowerCase() === x[cr]?.trim().toLowerCase())?.id ?? null : null,
     }));
     const result = await api.post("/company/invitations", { people }).catch((error) => { throw error; });
-    status.replaceChildren(message(result.errors.length ? "error" : "success", t("{n} added.", { n: result.added }) + (result.errors.length ? " " + result.errors.map((x) => t("Row {r}: {e}", { r: x.row + 1, e: x.error })).join(" ") : "")));
+    status.replaceChildren(message(result.errors.length ? "error" : "success", t("{n} added.", { n: result.added }) + (result.emailed ? " " + t("{n} emailed.", { n: result.emailed }) : "") + (result.texted ? " " + t("{n} texted.", { n: result.texted }) : "") + (result.errors.length ? " " + result.errors.map((x) => t("Row {r}: {e}", { r: x.row + 1, e: x.error })).join(" ") : "")));
     setTimeout(render, 2500);
   }));
   paint(screen({ title: t("Invite people"), back: "/work", lead: t("Invitations set each person's role and crew. They still create their own account and enter your join code; JORDAN matches them by email.") },

@@ -13,6 +13,7 @@ import {
 } from "./platform.mjs";
 import { STARTER_CHECKLISTS, STARTER_TALKS, STARTER_NOTE, STARTER_TALKS_ES, STARTER_NOTE_ES } from "./starter-content.mjs";
 import { enqueueEvent } from "./company.mjs";
+import { messagingStatus, sendEmail, sendText, appOrigin } from "./messaging.mjs";
 
 // ---- Small helpers --------------------------------------------------------
 
@@ -90,6 +91,7 @@ const DEFAULT_SETTINGS = {
   weeklySummary: true,
   requireAdminMfa: false,
   allowAnonymousReports: false,
+  textUnanswered: false,
   timeZone: "America/New_York",
   jurisdiction: "",
 };
@@ -152,6 +154,7 @@ async function saveSettings(request, env, ctx) {
     weeklySummary: Boolean(input.weeklySummary),
     requireAdminMfa: Boolean(input.requireAdminMfa),
     allowAnonymousReports: Boolean(input.allowAnonymousReports),
+    textUnanswered: Boolean(input.textUnanswered),
     timeZone: validTimeZone(input.timeZone),
     jurisdiction: input.jurisdiction ? oneOf(String(input.jurisdiction).toUpperCase(), US_STATES, "State") : "",
   };
@@ -228,6 +231,7 @@ async function createInvitations(request, env, ctx) {
   const crews = new Set((await rows(env, "SELECT id FROM crews WHERE company_id = ?", ctx.companyId)).map((c) => c.id));
   const errors = [];
   const statements = [];
+  const added = [];
   input.people.forEach((person, index) => {
     try {
       const email = text(person.email, 254, { required: true, field: "Email" }).toLowerCase();
@@ -240,13 +244,27 @@ async function createInvitations(request, env, ctx) {
         "INSERT INTO invitations (id, company_id, name, email, phone, role, crew_id, invited_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT (company_id, email) DO UPDATE SET name = excluded.name, phone = excluded.phone, role = excluded.role, crew_id = excluded.crew_id",
         uuid(), ctx.companyId, text(person.name, 80, { required: true, field: "Name" }), email, text(person.phone, 30), role, crewId, ctx.userId, now()));
+      added.push({ name: text(person.name, 80), email, phone: text(person.phone, 30) });
     } catch (error) {
       errors.push({ row: index + 1, error: error.message });
     }
   });
   if (statements.length) await env.DB.batch(statements);
   await audit(env.DB, ctx, "invitations.imported", "company", ctx.companyId);
-  return json({ added: statements.length, errors }, statements.length ? 201 : 400);
+  // Sent by email or text when a provider is set up; otherwise the app's share sheet is used.
+  let emailed = 0, texted = 0;
+  const channels = messagingStatus(env);
+  if (input.send !== false && (channels.email || channels.sms) && added.length) {
+    const company = await one(env, "SELECT name, join_code FROM companies WHERE id = ?", ctx.companyId);
+    const inviter = (await one(env, "SELECT name FROM users WHERE id = ?", ctx.userId))?.name ?? "Your supervisor";
+    const link = appOrigin(env) + "/#/join?code=" + company.join_code;
+    for (const p of added.slice(0, 200)) {
+      if (channels.email && await sendEmail(env, { to: p.email, subject: inviter + " invited you to " + company.name + " on JORDAN",
+        text: `Hi ${p.name},\n\n${inviter} added you to ${company.name} on JORDAN, the jobsite safety app for road crews: shift details, hazard reports and crew alerts.\n\n1. Open ${link}\n2. Create your account with this email address (${p.email}).\n3. Company code: ${company.join_code}\n\nJORDAN is free for workers.\n\n--\n${inviter} lo agregó a ${company.name} en JORDAN. Abra ${link} y cree su cuenta con este correo. Código de la empresa: ${company.join_code}` })) emailed++;
+      else if (channels.sms && p.phone && await sendText(env, { to: p.phone, text: `${inviter} added you to ${company.name} on JORDAN. Sign up with ${p.email}: ${link} Code: ${company.join_code}` })) texted++;
+    }
+  }
+  return json({ added: statements.length, errors, emailed, texted }, statements.length ? 201 : 400);
 }
 
 async function deleteInvitation(env, ctx, invitationId) {
@@ -2165,6 +2183,13 @@ export async function runWorkdayAutomations(env, at = new Date()) {
         body: `Last 7 days: ${h.n} hazard reports (${h.near ?? 0} near misses), ${i.n} incidents, ${r.n} checklists (${r.failed ?? 0} failed). ${o.n} corrective actions are past deadline.`,
         link: "/insights",
       });
+      // By email too, when email is set up.
+      if (messagingStatus(env).email) {
+        for (const admin of await rows(env, "SELECT u.email, u.name FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.company_id = ? AND m.status = 'active' AND m.role = 'admin'", c.id)) {
+          await sendEmail(env, { to: admin.email, subject: "JORDAN weekly summary: " + c.name,
+            text: `Hi ${admin.name},\n\nLast 7 days at ${c.name}: ${h.n} hazard reports (${h.near ?? 0} near misses), ${i.n} incidents, ${r.n} checklists (${r.failed ?? 0} failed). ${o.n} corrective actions are past deadline.\n\nOpen Insights: ${appOrigin(env)}/#/insights\n\nYou get this because weekly summaries are on in Company settings.` });
+        }
+      }
     }
   }
 

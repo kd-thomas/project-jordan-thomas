@@ -5,6 +5,7 @@ import { handleCompanyPlatform, permissionsFor, enqueueEvent, recordServiceEvent
 import { queueJob } from "./integrations.mjs";
 import { handleFiles } from "./files.mjs";
 import { localize } from "./localize.mjs";
+import { messagingStatus, sendEmail, sendText, appOrigin } from "./messaging.mjs";
 //
 // Accounts, companies and roles, jobsites, crews and check-in, hazard
 // reports, alerts and emergencies. Every company-owned query is scoped by
@@ -352,6 +353,56 @@ async function signIn(request, env) {
   ).bind(user.id).first();
   const session = await createSession(env.DB, user.id, membership?.company_id ?? null, text(input.device, 80));
   return json({ ...session, user: { id: user.id, name: user.name, email: user.email } });
+}
+
+// ---- Password reset by email ------------------------------------------------
+// The answer is the same whether or not the email has an account, so the
+// screen cannot be used to find out who uses JORDAN.
+const RESET_MINUTES = 30;
+async function requestReset(request, env) {
+  await limit(env, request, "reset");
+  if (!messagingStatus(env).email) fail(503, "Password reset by email is not set up yet. Ask your company admin or JORDAN support.");
+  const input = await readJson(request);
+  const email = text(input.email, 254, { required: true, field: "Email" }).toLowerCase();
+  const user = await env.DB.prepare("SELECT id, name, language FROM users WHERE email = ?").bind(email).first();
+  if (user) {
+    const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ? AND created_at > ?")
+      .bind(user.id, new Date(Date.now() - 3600e3).toISOString()).first();
+    if (recent.n < 3) {
+      const token = randomHex(32);
+      await env.DB.prepare("INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
+        .bind(await sha256(token), user.id, now(), new Date(Date.now() + RESET_MINUTES * 6e4).toISOString()).run();
+      const link = appOrigin(env) + "/#/reset?token=" + token;
+      const es = user.language === "es";
+      await sendEmail(env, {
+        to: email,
+        subject: es ? "Restablecer su contraseña de JORDAN" : "Reset your JORDAN password",
+        text: es
+          ? "Hola " + user.name + ",\n\nPara elegir una contraseña nueva, abra este enlace en los próximos " + RESET_MINUTES + " minutos:\n" + link + "\n\nSi usted no lo pidió, ignore este correo. Su contraseña no cambia."
+          : "Hi " + user.name + ",\n\nTo choose a new password, open this link within " + RESET_MINUTES + " minutes:\n" + link + "\n\nIf you did not ask for this, ignore this email. Your password stays the same.",
+      });
+    }
+  }
+  return json({ sent: true, message: "If that email has a JORDAN account, a reset link is on its way. Check your inbox." });
+}
+
+async function completeReset(request, env) {
+  await limit(env, request, "reset");
+  const input = await readJson(request);
+  const token = text(input.token, 128, { required: true, field: "Reset link" });
+  if (typeof input.password !== "string" || input.password.length < 10 || input.password.length > 200) fail(400, "Use a password with at least 10 characters.");
+  const reset = await env.DB.prepare("SELECT * FROM password_resets WHERE token_hash = ?").bind(await sha256(token)).first();
+  if (!reset || reset.used_at || reset.expires_at < now()) fail(400, "This reset link has expired or was already used. Ask for a new one.");
+  const salt = randomHex(16);
+  const stamp = now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?").bind(await hashPassword(input.password, salt), salt, reset.user_id),
+    env.DB.prepare("UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL").bind(stamp, reset.user_id),
+    // Everyone signed in with the old password is signed out.
+    env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(stamp, reset.user_id),
+  ]);
+  await audit(env.DB, { userId: reset.user_id }, "account.password_reset", "user", reset.user_id);
+  return json({ reset: true });
 }
 
 async function me(env, ctx) {
@@ -800,7 +851,7 @@ export async function runAutomations(env, at = new Date()) {
   });
   for (const alert of alerts) {
     const { results: silent } = await env.DB.prepare(
-      "SELECT u.name FROM alert_receipts r JOIN users u ON u.id = r.user_id WHERE r.alert_id = ? AND r.acknowledged_at IS NULL"
+      "SELECT u.name, u.phone, u.language FROM alert_receipts r JOIN users u ON u.id = r.user_id WHERE r.alert_id = ? AND r.acknowledged_at IS NULL"
     ).bind(alert.id).all();
     await env.DB.prepare("UPDATE alerts SET escalated_at = ? WHERE id = ?").bind(stamp, alert.id).run();
     if (!silent.length) continue;
@@ -814,6 +865,14 @@ export async function runAutomations(env, at = new Date()) {
       body: "No acknowledgment after " + alert.minutes + " minutes from: " + silent.map((p) => p.name).join(", ").slice(0, 400) + ". Reach them by radio or in person.",
       link: "/alerts/" + alert.id,
     });
+    // Texts to the people who have not answered, when the company turned this on.
+    if (companySettings(alert.settings).textUnanswered && messagingStatus(env).sms) {
+      for (const person of silent.filter((p) => p.phone)) {
+        const es = person.language === "es";
+        await sendText(env, { to: person.phone, text: (es ? "JORDAN alerta de emergencia en " : "JORDAN emergency alert at ") + alert.jobsite + ": " + alert.title +
+          (es ? ". Abra JORDAN y confirme, o avise a su capataz por radio. " : ". Open JORDAN and acknowledge, or tell your foreman by radio. ") + appOrigin(env) + "/#/alerts/" + alert.id });
+      }
+    }
   }
 
   // Overdue corrective actions: tell the owner and supervisors once.
@@ -1527,8 +1586,10 @@ async function routePlatform(request, env, url) {
     }
     if (path === "/auth/register" && method === "POST") return await register(request, env);
     if (path === "/auth/login" && method === "POST") return await signIn(request, env);
+    if (path === "/auth/reset/request" && method === "POST") return await requestReset(request, env);
+    if (path === "/auth/reset" && method === "POST") return await completeReset(request, env);
     if (path === "/meta" && method === "GET") {
-      return json({ hazardCategories: HAZARD_CATEGORIES, severities: SEVERITIES, emergencyTypes: EMERGENCY_TYPES, pushConfigured: Boolean(env.PUSH) });
+      return json({ hazardCategories: HAZARD_CATEGORIES, severities: SEVERITIES, emergencyTypes: EMERGENCY_TYPES, pushConfigured: Boolean(env.PUSH), emailConfigured: Boolean(messagingStatus(env).email), textConfigured: Boolean(messagingStatus(env).sms) });
     }
 
     // Routes that do not use a signed-in session: the two-step sign-in

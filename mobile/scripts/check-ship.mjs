@@ -28,6 +28,8 @@ const reminders = [
   "Set the MFA_KEY secret (32 random bytes, base64): npx wrangler secret put MFA_KEY --env production. Without it authenticator secrets are stored unencrypted.",
   "Push secrets: APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID (iPhone) and FCM_SERVICE_ACCOUNT (Android). See mobile/README.md step 5.",
   "Optional: PLATFORM_STAFF_EMAILS for the JORDAN staff portal.",
+  "Email (password reset, invitations, weekly summary): EMAIL_FROM plus RESEND_API_KEY or POSTMARK_TOKEN. Without it, password resets go through your company admin.",
+  "Optional texts (invitations, emergency alerts nobody answered): TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM. Register the number for business texting (A2P 10DLC) first.",
   "Optional: SCAN_URL and SCAN_TOKEN for a virus scanner that checks uploaded files.",
 ];
 

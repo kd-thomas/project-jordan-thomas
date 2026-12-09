@@ -18,7 +18,7 @@
   <table>
     <tr><th>Data</th><th>When</th><th>Why</th></tr>
     <tr><td>Name, email address, password (stored only as a salted hash)</td><td>When you create an account</td><td>To sign you in and show your name to people in your company</td></tr>
-    <tr><td>Phone number, emergency contact name and phone, language</td><td>Only if you add them to your profile</td><td>So supervisors can reach you, and so your company can contact someone for you in an emergency</td></tr>
+    <tr><td>Phone number, emergency contact name and phone, language</td><td>Only if you add them to your profile</td><td>So supervisors can reach you, so your company can contact someone for you in an emergency, and, if your company turns it on, to text you when you have not answered an emergency alert</td></tr>
     <tr><td>Company membership and role</td><td>When you join or create a company</td><td>To show you your company's jobsites and decide what you can do</td></tr>
     <tr><td>Check-in and check-out times</td><td>When you or your foreman record them</td><td>Crew accountability on the jobsite</td></tr>
     <tr><td>Precise location</td><td>Only when you choose to add it to a check-in, hazard report or emergency answer. It is read once, while the app is open</td><td>To show where a hazard is, or where you are during an emergency</td></tr>
@@ -42,6 +42,7 @@
   <ul>
     <li><strong>Cloudflare</strong> hosts the app and stores its database and uploaded photos and files (United States).</li>
     <li><strong>OpenStreetMap</strong> map tiles load when you view a map, which shares your IP address with OpenStreetMap's tile servers.</li>
+    <li><strong>An email provider</strong> (such as Resend or Postmark) sends password reset links, invitations and weekly summaries, and <strong>a text-message provider</strong> (such as Twilio) sends invitations and, if your company turns it on, a text when you have not answered an emergency alert. Each is used only once it is set up, and receives only your email address or phone number and the message.</li>
     <li><strong>Apple Push Notification service</strong> and <strong>Google Firebase Cloud Messaging</strong> deliver push alerts, once push alerts are turned on.</li>
     <li>Directions open in Google Maps, Apple Maps or Waze only when you tap Directions. Those apps have their own policies.</li>
   </ul>

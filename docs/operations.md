@@ -16,6 +16,7 @@ their site emergency procedures. Every procedure below assumes that.
 | Scheduled jobs | Worker cron, every 5 minutes | Escalations, reminders, weather, webhooks, retries, clean-up |
 | iOS and Android apps | App Store and Google Play | Capacitor shell in `mobile/`, app files in `apps/jordan` |
 | Photos and files | Cloudflare R2 (`backend/files.mjs`), optional virus scanner (`SCAN_URL`, `SCAN_TOKEN`) | Off until the `jordan-files` bucket exists and its binding is uncommented in `wrangler.toml`; photos wait on the phone until then |
+| Email and texts | Resend or Postmark (email), Twilio (texts) via `backend/messaging.mjs` | Off until `EMAIL_FROM` plus `RESEND_API_KEY` or `POSTMARK_TOKEN`, and `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` are set. Used for password reset, invitations, texts to people who have not answered an emergency alert (company setting), and the weekly summary |
 | Push | Apple Push Notification service and Firebase Cloud Messaging (`backend/push.mjs`) | Off until `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` and/or `FCM_SERVICE_ACCOUNT` are set (see `mobile/README.md`) |
 
 Secrets (set with `npx wrangler secret put NAME --env production`):
