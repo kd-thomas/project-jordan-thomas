@@ -254,7 +254,7 @@ export async function notify(env, companyId, userIds, { kind, title, body, link 
   await env.DB.batch(ids.map((userId) => env.DB.prepare(
     "INSERT INTO notifications (id, company_id, user_id, kind, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(uuid(), companyId, userId, kind, title.slice(0, 120), body.slice(0, 500), link ?? null, stamp)));
-  if (env.PUSH) await env.PUSH.send(env, ids, { title, body, link }).catch((e) => queueJob(env, "push", { userIds: ids, message: { title, body, link } }, e));
+  if (env.PUSH) await env.PUSH.send(env, ids, { title, body, link }).catch((e) => queueJob(env, "push", { userIds: e.userIds ?? ids, message: { title, body, link } }, e));
   return ids.length;
 }
 
@@ -1047,7 +1047,7 @@ export async function createAlert(env, ctx, { jobsiteId, crewId, severity, title
       env.DB.prepare("INSERT OR IGNORE INTO alert_receipts (alert_id, user_id) VALUES (?, ?)").bind(alertId, userId)));
   }
   await audit(env.DB, ctx, "alert.sent", "alert", alertId);
-  if (env.PUSH) await env.PUSH.send(env, [...audience], { title, body, severity, alertId }).catch((e) => queueJob(env, "push", { userIds: [...audience], message: { title, body, severity, alertId } }, e));
+  if (env.PUSH) await env.PUSH.send(env, [...audience], { title, body, severity, alertId }).catch((e) => queueJob(env, "push", { userIds: e.userIds ?? [...audience], message: { title, body, severity, alertId } }, e));
   if (!drill) await enqueueEvent(env, ctx.companyId, "alert.sent", { id: alertId, jobsiteId: jobsiteId ?? null, severity, title });
   return { alertId, audienceSize: audience.size, pushConfigured: Boolean(env.PUSH) };
 }
@@ -1374,6 +1374,18 @@ async function registerDevice(request, env, ctx) {
   return json({ registered: true, pushConfigured: Boolean(env.PUSH) });
 }
 
+// Sends a test push to the signed-in person's own phones, so set-up can be checked.
+async function testPush(env, ctx) {
+  await limit(env, { headers: new Headers({ "CF-Connecting-IP": ctx.userId }) }, "push-test");
+  if (!env.PUSH) return json({ configured: false, sent: 0, message: "Push is not set up on the server yet." });
+  try {
+    const counts = await env.PUSH.send(env, [ctx.userId], { title: "JORDAN test", body: "Push notifications reach this phone.", link: "/me" });
+    return json({ configured: true, ...counts });
+  } catch (error) {
+    return json({ configured: true, sent: 0, error: error.message });
+  }
+}
+
 // ---- Router -------------------------------------------------------------
 
 // Requests that take longer than this are recorded for the health screens.
@@ -1423,6 +1435,7 @@ async function routePlatform(request, env, url) {
     if (path === "/me/sessions" && method === "GET") return await listSessions(env, ctx);
     if ((m = route(/^\/me\/sessions\/([^/]+)$/)) && method === "DELETE") return await revokeSession(env, ctx, m[1]);
     if (path === "/me/devices" && method === "POST") return await registerDevice(request, env, ctx);
+    if (path === "/me/devices/test" && method === "POST") return await testPush(env, ctx);
 
     if (path === "/companies" && method === "POST") return await createCompany(request, env, ctx);
     if (path === "/companies/join" && method === "POST") return await joinCompany(request, env, ctx);

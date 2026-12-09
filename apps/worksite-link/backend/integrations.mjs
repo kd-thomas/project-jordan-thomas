@@ -56,6 +56,8 @@ async function runJobs(env, at) {
       done++;
     } catch (error) {
       const attempts = job.attempts + 1;
+      // Only the people whose phones were not reached are tried again.
+      if (error.userIds) await run(env, "UPDATE jobs SET payload = ? WHERE id = ?", JSON.stringify({ ...parse(job.payload, {}), userIds: error.userIds }), job.id);
       const isDead = attempts > RETRY_MINUTES.length;
       await run(env, "UPDATE jobs SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ? WHERE id = ?",
         attempts, isDead ? "dead" : "pending", new Date(at.getTime() + (RETRY_MINUTES[attempts - 1] ?? 720) * 6e4).toISOString(), String(error.message).slice(0, 300), job.id);

@@ -534,3 +534,4 @@ fieldset.days legend { font-weight: 800; margin-bottom: 6px; }
 .photo-add { position: relative; cursor: pointer; }
 .photo-add:focus-within { outline: 3px solid var(--lane-yellow, #ffd400); outline-offset: 2px; }
 @media print { .photo-picker .row-actions, .photo-remove { display: none !important; } }
+.notice { margin: 0; padding: 10px 12px; border-left: 6px solid var(--guide-blue, #0b56c4); background: #e8f0fd; color: #0a2f6b; font-weight: 800; border-radius: 4px; }

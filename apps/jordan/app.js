@@ -1147,8 +1147,28 @@ on(/^\/me\/devices$/, async () => {
       title: (s.device || t("Unknown device")) + (s.current ? " · " + t("This device") : ""),
       detail: t("Last used {time}", { time: when(s.lastSeenAt) }),
       badge: s.current ? h("span") : h("button", { class: "btn ghost small", type: "button", style: "color:var(--plate-ink)", onClick: async () => { await api.del("/me/sessions/" + s.id); render(); } }, t("Sign out")),
-    })))));
+    }))),
+    window.JORDAN?.isNative ? pushTest() : null));
 });
+
+// Checks that push notifications reach this phone.
+function pushTest() {
+  const status = h("div", { "aria-live": "polite" });
+  const button = h("button", { class: "btn plain block", type: "button", style: "margin-top:14px", onClick: async () => {
+    button.disabled = true;
+    status.replaceChildren();
+    try {
+      const r = await api.post("/me/devices/test");
+      status.replaceChildren(message(r.sent ? "notice" : "error",
+        !r.configured ? t("Push is not set up yet. Alerts appear while JORDAN is open.")
+          : r.sent ? t("Test sent. It should arrive in a few seconds.")
+          : r.error ? t("The test did not go out: {reason}", { reason: r.error })
+          : t("This phone is not registered for push yet. Allow notifications for JORDAN in your phone settings.")));
+    } catch (error) { status.replaceChildren(message("error", error.message)); }
+    button.disabled = false;
+  } }, t("Send a test notification"));
+  return [button, status];
+}
 
 on(/^\/me\/outbox$/, () => {
   const items = outbox();

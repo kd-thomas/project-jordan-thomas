@@ -1367,4 +1367,9 @@ export const es = {
  "Choose file": "Elegir archivo",
  "Photo required": "Se requiere foto",
  "Add a photo for: {q}": "Agregue una foto para: {q}",
+ "Push is not set up yet. Alerts appear while JORDAN is open.": "Las notificaciones push aún no están configuradas. Las alertas aparecen mientras JORDAN está abierto.",
+ "Test sent. It should arrive in a few seconds.": "Prueba enviada. Debe llegar en unos segundos.",
+ "The test did not go out: {reason}": "La prueba no salió: {reason}",
+ "This phone is not registered for push yet. Allow notifications for JORDAN in your phone settings.": "Este teléfono aún no está registrado para notificaciones. Permita las notificaciones de JORDAN en la configuración del teléfono.",
+ "Send a test notification": "Enviar una notificación de prueba",
 };

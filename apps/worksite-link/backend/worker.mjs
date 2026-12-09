@@ -1,4 +1,11 @@
 import { handlePlatform, runAutomations } from "./platform.mjs";
+import { createPushSender } from "./push.mjs";
+
+// Push turns on by itself once the Apple or Firebase secrets are set (see push.mjs).
+function withPush(env) {
+  if (env.PUSH === undefined) env.PUSH = createPushSender(env);
+  return env;
+}
 
 const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const fieldLimits = {
@@ -298,10 +305,11 @@ function preflight(request) {
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return preflight(request);
+    withPush(env);
     return withHeaders(await route(request, env), request);
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runAutomations(env, new Date(event.scheduledTime)));
+    ctx.waitUntil(runAutomations(withPush(env), new Date(event.scheduledTime)));
   },
 };
 

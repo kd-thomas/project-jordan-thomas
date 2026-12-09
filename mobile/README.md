@@ -65,12 +65,22 @@ node --test 'test/*.test.mjs'   # 38 API tests
    Organization accounts skip the 12-tester, 14-day closed test that new
    personal accounts must run. `npm run open:android`, then
    *Build → Generate Signed App Bundle* and keep the upload key safe.
-5. **Push alerts.** Create a Firebase project, add the Android app
-   (`com.projectjordanthomas.jordan`), put `google-services.json` in
-   `mobile/android/app/`, create an APNs key in Apple Developer and upload it to
-   Firebase. The server-side sender (`env.PUSH`) is the next build step; then
-   set `PUSH_ENABLED = true` in `apps/worksite-link/config.js`. Until then
-   alerts arrive only while the app is open, and the app says so.
+5. **Push alerts.** The server sender is built (`apps/worksite-link/backend/push.mjs`);
+   it switches on by itself once these Worker secrets exist
+   (`npx wrangler secret put NAME --env production`):
+   - iPhone: in Apple Developer, *Keys → +*, tick *Apple Push Notifications service*,
+     download the `.p8` file once. Set `APNS_KEY` (the file's contents),
+     `APNS_KEY_ID` and `APNS_TEAM_ID`.
+   - Android: create a Firebase project, add the Android app
+     (`com.projectjordanthomas.jordan`), put `google-services.json` in
+     `mobile/android/app/`, then *Project settings → Service accounts →
+     Generate new private key* and set the whole JSON as `FCM_SERVICE_ACCOUNT`.
+   Then set `PUSH_ENABLED = true` in `apps/worksite-link/config.js` and ship a
+   build. In the app, *Me → Signed-in devices → Send a test notification*
+   checks each phone. Until then alerts arrive only while the app is open, and
+   the app says so. Apple requires HTTP/2 for push; if the test reports that
+   Apple refused the connection, send iPhone pushes through Firebase instead
+   (upload the same `.p8` key to Firebase).
 6. **App links.** After signing exists, set Worker variables `APPLE_TEAM_ID` and
    `ANDROID_CERT_SHA256` so join links open in the app.
 7. **Store listings.** Use `mobile/STORE.md` for copy, privacy answers and the

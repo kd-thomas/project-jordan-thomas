@@ -15,7 +15,8 @@ their site emergency procedures. Every procedure below assumes that.
 | Database | Cloudflare D1 `jordan-production`, `jordan-staging` | Migrations in `apps/worksite-link/backend/migrations` |
 | Scheduled jobs | Worker cron, every 5 minutes | Escalations, reminders, weather, webhooks, retries, clean-up |
 | iOS and Android apps | App Store and Google Play | Capacitor shell in `mobile/`, app files in `apps/jordan` |
-| Push | Apple Push Notification service and Firebase Cloud Messaging | Off until credentials are set (see `mobile/README.md`) |
+| Photos and files | Cloudflare R2 (`backend/files.mjs`), optional virus scanner (`SCAN_URL`, `SCAN_TOKEN`) | Off until the `jordan-files` bucket exists and its binding is uncommented in `wrangler.toml`; photos wait on the phone until then |
+| Push | Apple Push Notification service and Firebase Cloud Messaging (`backend/push.mjs`) | Off until `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` and/or `FCM_SERVICE_ACCOUNT` are set (see `mobile/README.md`) |
 
 Secrets (set with `npx wrangler secret put NAME --env production`):
 `MFA_KEY` (32 random bytes, base64; encrypts authenticator secrets),

@@ -19,11 +19,16 @@ if (!existsSync(join(repo, "mobile/android/app/google-services.json"))) {
 if (/PUSH_ENABLED = false/.test(read("apps/worksite-link/config.js"))) {
   problems.push("PUSH_ENABLED is false in apps/worksite-link/config.js. Turn it on after push credentials exist.");
 }
+if (!/^\[\[env\.production\.r2_buckets\]\]/m.test(read("apps/worksite-link/backend/wrangler.toml"))) {
+  problems.push("Photo storage is off: run npx wrangler r2 bucket create jordan-files, then remove the # from the [[env.production.r2_buckets]] lines in wrangler.toml.");
+}
 
 // Secrets live in Cloudflare, not in the repo, so they can only be listed here.
 const reminders = [
   "Set the MFA_KEY secret (32 random bytes, base64): npx wrangler secret put MFA_KEY --env production. Without it authenticator secrets are stored unencrypted.",
+  "Push secrets: APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID (iPhone) and FCM_SERVICE_ACCOUNT (Android). See mobile/README.md step 5.",
   "Optional: PLATFORM_STAFF_EMAILS for the JORDAN staff portal.",
+  "Optional: SCAN_URL and SCAN_TOKEN for a virus scanner that checks uploaded files.",
 ];
 
 if (problems.length) {

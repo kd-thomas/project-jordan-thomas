@@ -39,8 +39,9 @@ if (cap?.isNativePlatform?.()) {
       } catch {}
     });
     push.addListener("pushNotificationActionPerformed", ({ notification }) => {
-      const alertId = notification?.data?.alertId;
-      if (alertId) location.hash = "/alerts/" + alertId;
+      const data = notification?.data ?? {};
+      if (data.alertId) location.hash = "/alerts/" + data.alertId;
+      else if (typeof data.link === "string" && data.link.startsWith("/")) location.hash = data.link;
     });
     if (platform === "android") {
       push.createChannel?.({ id: "jordan-emergency", name: "Emergency alerts", importance: 5, sound: "default", vibration: true, visibility: 1 }).catch(() => {});
