@@ -9,6 +9,7 @@
 import { api, send, download } from "./api.js";
 import { h, field, input, select, check, row, badge, empty, message, toast, submitter, when, ago, holdButton, currentPosition } from "./ui.js";
 import { t } from "./i18n.js";
+import { photoPicker, releaseUploads } from "./photos.js";
 import { companyLinks, quizLinks, insightsExtras, verifyLogButton, reportLink } from "./company.js";
 
 let on, go, render, paint, screen, state, isSupervisor, jobsiteOptions, showMap, leaflet, scheduleRefresh;
@@ -322,6 +323,7 @@ async function doChecklist(templateId, params) {
   const runId = crypto.randomUUID();
   const answers = {};
   const blocks = new Map();
+  const pickers = new Map();
   const refresh = () => {
     const visible = visibleIds(template.items, answers);
     for (const [itemId, el] of blocks) el.hidden = !visible.has(itemId);
@@ -338,8 +340,12 @@ async function doChecklist(templateId, params) {
         h("span", {}, t(label)))));
     }
     const note = h("div", { hidden: true }, field(t("What is wrong? A corrective action is opened for it."), h("textarea", { maxlength: 500, style: "min-height:60px", onInput: (e) => { answers[item.id] = { ...(answers[item.id] || {}), note: e.target.value }; } })));
-    const el = h("fieldset", { class: "question" }, h("legend", {}, t(item.text) + (item.required ? "" : " " + t("(optional)"))), control, note,
-      item.photoRequired ? hint(t("Photo evidence arrives with photo storage. Describe it in the note for now.")) : null);
+    let photos = null;
+    if (item.photoRequired) {
+      photos = photoPicker({ entity: "checklist_run", entityId: runId, itemId: item.id, remote: false, title: t("Photo required") });
+      pickers.set(item.id, photos);
+    }
+    const el = h("fieldset", { class: "question" }, h("legend", {}, t(item.text) + (item.required ? "" : " " + t("(optional)"))), control, note, photos);
     blocks.set(item.id, el);
     return el;
   };
@@ -353,8 +359,11 @@ async function doChecklist(templateId, params) {
     const visible = visibleIds(template.items, answers);
     const missing = template.items.find((i) => i.required && visible.has(i.id) && !answers[i.id]?.answer);
     if (missing) throw new Error(t("Answer: {q}", { q: t(missing.text) }));
+    const noPhoto = template.items.find((i) => i.photoRequired && visible.has(i.id) && answers[i.id]?.answer !== "na" && !pickers.get(i.id)?.count());
+    if (noPhoto) throw new Error(t("Add a photo for: {q}", { q: t(noPhoto.text) }));
     const body = { id: runId, templateId: template.id, jobsiteId: d.jobsiteId, answers, signatureName: d.signatureName, startedAt, completedAt: new Date().toISOString() };
     const r = await send("checklist", "POST", "/checklists/runs", body, t("Checklist") + ": " + template.name);
+    await releaseUploads("checklist_run", runId);
     if (r.sent) { toast(r.data.run.result === "fail" ? t("Saved. Failed items were sent to your supervisors as corrective actions.") : t("Checklist saved.")); go("/checklists/runs/" + runId); }
     else { toast(t("No signal. Checklist saved on this phone and will send automatically.")); go("/checklists"); }
   });
@@ -374,6 +383,7 @@ async function runScreen(runId) {
       h("ol", { class: "answers" }, run.items.filter((i) => run.answers[i.id]).map((i) => h("li", { class: run.answers[i.id].answer === "fail" ? "is-fail" : "" },
         h("span", {}, t(i.text)), h("strong", {}, t(answerText[run.answers[i.id].answer] ?? run.answers[i.id].answer)), run.answers[i.id].note ? h("small", {}, run.answers[i.id].note) : null)))),
     run.approverName ? hint(t("{decision} by {name} {time}", { decision: t(run.approval === "approved" ? "Approved" : "Rejected"), name: run.approverName, time: when(run.approvedAt) }) + (run.approvalNote ? ": " + run.approvalNote : "")) : null,
+    ...section(t("Photos"), h("div", { class: "plate" }, photoPicker({ entity: "checklist_run", entityId: runId, admin: state.me.role === "admin" }))),
     actions.length ? section(t("Corrective actions opened"), h("div", { class: "list" }, actions.map((a) => row({ title: t(a.category), detail: a.note, href: "#/hazards/" + a.id })))) : null,
     status,
   ];
@@ -698,6 +708,8 @@ async function incidentScreen(incidentId) {
   } else if (actions.length) {
     parts.push(...section(t("Corrective actions"), h("div", { class: "list" }, actions.map((a) => row({ title: a.note.replace(/^Corrective action from incident: /, ""), detail: a.status, href: "#/hazards/" + a.id })))));
   }
+  parts.push(...section(t("Photos and files"), h("div", { class: "plate" },
+    photoPicker({ entity: "incident", entityId: incidentId, admin: state.me.role === "admin", locked: i.legalHold }))));
   if (i.canApprove) parts.push(h("button", { class: "btn block", type: "button", style: "margin-top:14px", onClick: () => post({ action: "approve" }) }, t("Approve and close")));
   if (state.me.role === "admin" && ["closed", "review"].includes(i.status)) {
     parts.push(h("button", { class: "btn ghost block", type: "button", style: "margin-top:10px", onClick: () => { const note = prompt(t("Why reopen?")); if (note) post({ action: "reopen", note }); } }, t("Reopen")));

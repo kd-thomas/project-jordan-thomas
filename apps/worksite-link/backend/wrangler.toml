@@ -13,6 +13,11 @@ binding = "DB"
 database_name = "jordan-worksite-link-local"
 database_id = "00000000-0000-4000-8000-000000000001"
 
+# Photos and files. Local dev keeps them on disk.
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "jordan-files-local"
+
 # Automations: emergency escalation and overdue corrective actions.
 [triggers]
 crons = ["*/5 * * * *"]
@@ -28,6 +33,13 @@ observability = { enabled = true }
 
 [env.production.triggers]
 crons = ["*/5 * * * *"]
+
+# Photos and files. Setup: `npx wrangler r2 bucket create jordan-files`,
+# then remove the # from the next three lines. Until then uploads wait on
+# the phone and the app says photo storage is not set up.
+# [[env.production.r2_buckets]]
+# binding = "FILES"
+# bucket_name = "jordan-files"
 
 [[env.production.d1_databases]]
 binding = "DB"
@@ -59,6 +71,10 @@ observability = { enabled = true }
 
 [env.staging.triggers]
 crons = ["*/5 * * * *"]
+
+# [[env.staging.r2_buckets]]
+# binding = "FILES"
+# bucket_name = "jordan-files-staging"
 
 [[env.staging.d1_databases]]
 binding = "DB"

@@ -3,6 +3,7 @@
 import { handleWorkday, runWorkdayAutomations, workdayHome, insideZone, companySettings, applyInvitation, mutedTopic } from "./workday.mjs";
 import { handleCompanyPlatform, permissionsFor, enqueueEvent, recordServiceEvent, runCompanyAutomations } from "./company.mjs";
 import { queueJob } from "./integrations.mjs";
+import { handleFiles } from "./files.mjs";
 //
 // Accounts, companies and roles, jobsites, crews and check-in, hazard
 // reports, alerts and emergencies. Every company-owned query is scoped by
@@ -52,7 +53,8 @@ export function json(body, status = 200) {
 }
 
 export async function sha256(text) {
-  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+  const data = text instanceof Uint8Array ? text : new TextEncoder().encode(text);
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
 }
 
 export async function hashPassword(password, saltHex) {
@@ -1475,6 +1477,8 @@ async function routePlatform(request, env, url) {
     if (handled) return handled;
     const more = await handleCompanyPlatform(request, env, url, ctx, path, method);
     if (more) return more;
+    const files = await handleFiles(request, env, url, ctx, path, method);
+    if (files) return files;
 
     return json({ error: "Not found." }, 404);
   } catch (err) {

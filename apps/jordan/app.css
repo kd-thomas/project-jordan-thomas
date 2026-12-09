@@ -520,3 +520,17 @@ fieldset.days legend { font-weight: 800; margin-bottom: 6px; }
   .topbar, .tabs, .netbar, .row-actions, .qr-plate + .muted { display: none !important; }
 }
 .app-lock { position: fixed; inset: 0; z-index: 45; display: grid; align-content: center; gap: 16px; padding: 32px max(24px, env(safe-area-inset-left)); background: var(--asphalt, #1d2126); color: #fff; }
+
+/* Photos and files */
+.photo-picker { margin: 8px 0 12px; }
+.photo-grid { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.photo-tile { display: grid; gap: 4px; align-content: start; }
+.photo-tile small { font-size: .8rem; line-height: 1.25; }
+.photo-open { width: 100%; aspect-ratio: 1; padding: 0; border: 3px solid #111418; border-radius: 6px; background: #e6eaef; overflow: hidden; cursor: pointer; display: grid; place-items: center; }
+.photo-open img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-tile.is-pending .photo-open { border-style: dashed; border-color: var(--warning-orange, #ff6a13); }
+.photo-doc { font-weight: 800; letter-spacing: .06em; color: #111418; }
+.photo-remove { justify-self: start; min-height: 40px; color: var(--plate-ink, #111418) !important; border-color: currentColor; }
+.photo-add { position: relative; cursor: pointer; }
+.photo-add:focus-within { outline: 3px solid var(--lane-yellow, #ffd400); outline-offset: 2px; }
+@media print { .photo-picker .row-actions, .photo-remove { display: none !important; } }

@@ -1125,7 +1125,7 @@ const INCIDENT_FLOW = { investigating: ["reported"], review: ["investigating"], 
 // Injury reports are restricted: only admins, the investigator and the
 // reporter can open them. Injury details are visible to admins and the
 // investigator only.
-function canSeeIncident(row, ctx) {
+export function canSeeIncident(row, ctx) {
   if (ctx.role === "admin" || row.investigator_user_id === ctx.userId || row.reported_by === ctx.userId) return true;
   return !row.restricted && ctx.role === "foreman";
 }

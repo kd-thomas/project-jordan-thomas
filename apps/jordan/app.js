@@ -8,6 +8,7 @@ import { api, session, net, onChange, load, send, outbox, flush, forgetAll, drop
 import { h, field, input, select, check, row, badge, empty, skeleton, message, toast, submitter, when, ago, holdButton, qrSvg, currentPosition, vibrate, alarm, dictation } from "./ui.js";
 import { t, setLanguage, getLanguage } from "./i18n.js";
 import { registerWorkday, drawFeatures } from "./workday.js";
+import { photoPicker, queuedUploads, dropUpload, releaseUploads } from "./photos.js";
 import { registerCompany, needsSecondStep, locationSharingControl, stopLocationSharing, hazardExtras, siteRows, noticesBanner } from "./company.js";
 
 const SUPERVISORS = ["admin", "foreman"];
@@ -92,7 +93,7 @@ function tabs() {
 }
 
 function statusStrip() {
-  const pending = outbox();
+  const pending = [...outbox(), ...queuedUploads()];
   const failed = pending.filter((i) => i.failed);
   const push = window.JORDAN_PUSH_READY;
   return h("div", { class: "netbar", "aria-live": "polite" },
@@ -426,6 +427,9 @@ on(/^\/report$/, async (params) => {
   });
   // Or drop a pin on the jobsite map where the hazard is.
   const pinMap = h("div", { class: "map", hidden: true });
+  // Photos are saved against the report's id now and send once the report has arrived.
+  const hazardId = crypto.randomUUID();
+  const photos = photoPicker({ entity: "hazard", entityId: hazardId, phase: "before", remote: false, title: t("Photos (optional)") });
   const pin = h("button", { class: "btn plain small", type: "button" }, t("Place on map"));
   pin.addEventListener("click", () => {
     pinMap.hidden = false;
@@ -447,13 +451,15 @@ on(/^\/report$/, async (params) => {
     })(),
     sites.length > 1 ? field(t("Jobsite"), select("jobsiteId", sites.map((s) => [s.id, s.name]), chosenSite)) : h("input", { type: "hidden", name: "jobsiteId", value: chosenSite }),
     h("div", { class: "row-actions", style: "align-items:center" }, locate, pin, location), pinMap,
+    photos,
     check("confidential", t("Keep my name from other workers (supervisors still see it)")),
     h("button", { class: "btn hazard block big", type: "submit" }, t("Send report")));
   submitter(form, async (data) => {
-    const body = { ...data, id: crypto.randomUUID(), reportedAt: new Date().toISOString(), ...(coords || {}) };
+    const body = { ...data, id: hazardId, reportedAt: new Date().toISOString(), ...(coords || {}) };
     const result = await send("hazard", "POST", "/hazards", body, t("Hazard report") + ": " + t(data.category));
+    await releaseUploads("hazard", hazardId);
     if (result.sent) {
-      toast(t("Report sent to your supervisors."));
+      toast(photos.count() ? t("Report sent. Photos are sending.") : t("Report sent to your supervisors."));
       go("/hazards/" + result.data.hazard.id);
     } else {
       toast(t("No signal. Report saved on this phone and will send automatically."));
@@ -548,6 +554,10 @@ on(/^\/hazards\/([a-f0-9-]{36})$/, async (hazardId) => {
       hazard.latitude != null ? h("p", { class: "muted" }, t("Location") + ": " + hazard.latitude.toFixed(5) + ", " + hazard.longitude.toFixed(5)) : null,
       hazard.assignedName ? h("p", { class: "muted" }, t("Owner") + ": " + hazard.assignedName + (hazard.dueAt ? " · " + t("Due") + " " + when(hazard.dueAt) : "")) : null),
     assign,
+    h("h2", {}, t("Photos")),
+    h("div", { class: "plate" },
+      photoPicker({ entity: "hazard", entityId: hazardId, phase: "before", admin: state.me.role === "admin", title: t("Before: as reported") }),
+      photoPicker({ entity: "hazard", entityId: hazardId, phase: "after", admin: state.me.role === "admin", title: t("After: once fixed") })),
     h("h2", {}, t("Actions")), actions,
     await hazardExtras(hazard),
     h("h2", {}, t("History")),
@@ -1142,13 +1152,19 @@ on(/^\/me\/devices$/, async () => {
 
 on(/^\/me\/outbox$/, () => {
   const items = outbox();
+  const photos = queuedUploads();
   paint(screen({ title: t("Waiting to send"), back: "/me", lead: t("These are saved on this phone and have NOT reached JORDAN yet. They send automatically when you have signal.") },
     h("button", { class: "btn block", type: "button", style: "margin-bottom:14px", onClick: async () => { await flush(); render(); } }, t("Try sending now")),
     items.length ? h("div", { class: "list" }, items.map((i) => row({
       title: i.label,
       detail: i.conflict ? t("Someone changed this first: {reason}", { reason: i.failed }) : i.failed ? t("Not accepted: {reason}", { reason: i.failed }) : t("Saved {time}", { time: when(i.queuedAt) }),
       badge: i.failed ? h("button", { class: "btn ghost small", type: "button", style: "color:var(--plate-ink)", onClick: () => { dropFailed(i.id); render(); } }, t("Remove")) : h("span"),
-    }))) : empty(t("Nothing waiting. Everything has been sent."))));
+    }))) : photos.length ? null : empty(t("Nothing waiting. Everything has been sent.")),
+    photos.length ? [h("h2", {}, t("Photos and files")), h("div", { class: "list" }, photos.map((p) => row({
+      title: t(p.entity === "hazard" ? "Hazard report photo" : p.entity === "incident" ? "Incident record file" : "Checklist photo") + (p.phase ? " · " + t(p.phase === "after" ? "After" : "Before") : ""),
+      detail: p.failed ? t("Not accepted: {reason}", { reason: p.failed }) : p.waitingForStorage ? t("Saved on this phone. Photo storage is not switched on yet.") : t("Saved {time}", { time: when(p.queuedAt) }),
+      badge: p.failed ? h("button", { class: "btn ghost small", type: "button", style: "color:var(--plate-ink)", onClick: async () => { await dropUpload(p.id); render(); } }, t("Remove")) : h("span"),
+    })))] : null));
 });
 
 on(/^\/me\/delete$/, () => {

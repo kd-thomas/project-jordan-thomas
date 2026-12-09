@@ -15,7 +15,7 @@ export class ApiError extends Error {
 
 const listeners = new Set();
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-function emit() { for (const fn of listeners) fn(); }
+export function emit() { for (const fn of listeners) fn(); }
 
 export const session = {
   get token() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
@@ -141,6 +141,20 @@ async function seal(value) {
   return ENC + text;
 }
 
+// Byte versions for photos waiting to upload: iv followed by ciphertext.
+export async function sealBytes(buffer) {
+  if (!cryptoKey) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, buffer));
+  const out = new Uint8Array(iv.length + data.length);
+  out.set(iv); out.set(data, iv.length);
+  return out.buffer;
+}
+export async function unsealBytes(buffer) {
+  const bytes = new Uint8Array(buffer);
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, cryptoKey, bytes.subarray(12));
+}
+
 async function unseal(raw) {
   const bytes = fromB64(raw.slice(ENC.length));
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, cryptoKey, bytes.subarray(12));
@@ -182,7 +196,10 @@ export function remember(key, value) {
 export function recall(key) {
   return stored(CACHE_PREFIX + key);
 }
+const forgetHooks = new Set();
+export function onForget(fn) { forgetHooks.add(fn); }
 export function forgetAll() {
+  for (const fn of forgetHooks) { try { fn(); } catch {} }
   for (const key of [...memory.keys()]) drop(key);
   try {
     for (const key of Object.keys(localStorage)) {
@@ -229,6 +246,11 @@ export async function send(kind, method, path, body, label) {
   }
 }
 
+// Work that must wait until queued records reach the server (for example
+// photos of a hazard report that was itself waiting to send).
+const flushHooks = new Set();
+export function afterFlush(fn) { flushHooks.add(fn); }
+
 let flushing = false;
 export async function flush() {
   await ready;
@@ -250,6 +272,7 @@ export async function flush() {
   } finally {
     flushing = false;
   }
+  for (const fn of flushHooks) { try { await fn(); } catch {} }
 }
 export function dropFailed(id) { writeOutbox(readOutbox().filter((i) => i.id !== id)); }
 
