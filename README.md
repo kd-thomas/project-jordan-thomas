@@ -158,7 +158,7 @@ What is built in code:
 - jobsites with maps, drawn work zones, restricted areas and emergency assembly points
 - crews, shifts, schedules, call-outs, availability and shift handoffs
 - check-in and check-out, with a live crew roster
-- hazard and near-miss reporting, with a pin on the map and corrective actions (photos wait on storage setup)
+- hazard and near-miss reporting, with a pin on the map, before-and-after photos, anonymous reporting when a company allows it, linking of reports of the same hazard, and corrective actions
 - crew alerts that need a tap to confirm, and escalation when nobody answers
 - emergencies with roll call, a person in command, a timeline and a clear decision on whether work may resume
 - stop-work that anyone can raise and only a supervisor can lift
@@ -168,12 +168,12 @@ What is built in code:
 - incident records with investigation, root cause and restricted access to injury details
 - weather from the National Weather Service: heat, cold, wind, visibility and severe weather warnings
 - announcements, safety documents and acknowledgments
-- reports that still send when the signal comes back
+- reports and photos that still send when the signal comes back, and emergency information that opens with no signal
 - an activity log, data exports and insights that count what happened without scoring anyone
 
 **Built means the code exists and passes testing. It does not mean a crew has used it yet.**
 
-Before JORDAN is in the App Store and Google Play, it still needs hosting, store accounts, push notification setup, email and text delivery, photo storage, and a final privacy policy and terms reviewed by a lawyer. Those are listed as **Needs setup** in the [requirements tracker](docs/jordan-requirements-tracker.md).
+Before JORDAN is in the App Store and Google Play, it still needs hosting, store accounts, and a final privacy policy and terms reviewed by a lawyer. Push notifications, email and text messages, and photo storage are built in code and switch on once their accounts and keys are added. All of these are listed as **Needs setup** in the [requirements tracker](docs/jordan-requirements-tracker.md).
 
 The MVP does **not** need to solve the entire work-zone safety problem.
 
@@ -307,7 +307,7 @@ A report should go somewhere.
 | Public roadmap | ✅ Complete |
 | MVP architecture | ✅ Built in code |
 | Worker reporting workflow | ✅ Built in code |
-| Crew alert workflow | ✅ Built in code (push notifications switched off until set up) |
+| Crew alert workflow | ✅ Built in code (push notifications ready, switched on once Apple and Firebase keys are added) |
 | Foreman experience | ✅ Built in code |
 | Safety Ops desktop | ✅ Built in code |
 | Core data model | ✅ Built in code |
@@ -317,7 +317,9 @@ A report should go somewhere.
 | Testing with a real crew | ⏳ Ohio pilot |
 | Risk intelligence | ✅ Built in code |
 | Company platform, integrations and work-zone feed | ✅ Built in code |
-| Spanish for every app screen | ✅ Built in code, needs review by a native speaker |
+| Spanish for every app screen and notification | ✅ Built in code, needs review by a native speaker |
+| Photos, push, email and texts | ✅ Built in code, switched on once accounts and keys are added |
+| Automated browser walk-through on every change | ✅ Running |
 | Ohio pilot | ⏳ Planned |
 | Connected work-zone integrations | 🔭 Future |
 
@@ -365,6 +367,8 @@ project-jordan-thomas/
 │       └── backend/         ← API, database migrations and tests
 │
 ├── mobile/                  ← iPhone and Android app projects
+│
+├── e2e/                     ← browser walk-through run on every change
 │
 ├── prototype/               ← the original reporting prototype
 │

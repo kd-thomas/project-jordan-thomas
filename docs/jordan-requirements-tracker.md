@@ -1,6 +1,6 @@
 # JORDAN requirements tracker
 
-This is the working checklist behind the [public roadmap](https://projectjordanthomas.com/roadmap.html). It lists every requirement in the JORDAN master product requirements and where each one stands. Updated December 8, 2026.
+This is the working checklist behind the [public roadmap](https://projectjordanthomas.com/roadmap.html). It lists every requirement in the JORDAN master product requirements and where each one stands. Updated December 9, 2026.
 
 - **Built**: the code exists and passes automated and browser tests. It has not been used by a real crew yet; that happens in the Ohio pilot. Notes say where it stops.
 - **In development**: buildable in software and not done yet.
@@ -15,7 +15,7 @@ Nothing safety-critical is marked Built unless it actually works. Two standing r
 
 | Trigger | Status |
 | --- | --- |
-| New employee added → onboarding invitation | Built as invitations, CSV import, share-sheet invite and join code. Automatic email/SMS needs an email/SMS provider. |
+| New employee added → onboarding invitation | Built as invitations, CSV import, share-sheet invite and join code. Email and text sending is built and needs a provider account. |
 | Shift assigned → notify worker | Built. |
 | Shift changed → request acknowledgment | Built. |
 | Worker hasn't checked in → notify foreman | Built (default 15 minutes after shift start, set per company). |
@@ -30,7 +30,7 @@ Nothing safety-critical is marked Built unless it actually works. Two standing r
 | Certification expiring → notify | Built (30 days before and on expiry). |
 | Shift ends → crew accountability summary | Built (foreman told who is still checked in). |
 | Jobsite closes → archive records | Built. |
-| Weekly period ends → management report | Built as an in-app weekly summary to admins. Email needs an email/SMS provider. |
+| Weekly period ends → management report | Built as an in-app weekly summary to admins, and by email once an email provider is set up. |
 
 ### After the first commercial release
 
@@ -43,12 +43,12 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Animated, branded splash screen | **Built** | Road-signs launch animation, skippable, off with reduced motion; native splash on iOS/Android. |
 | Professional sign-in and registration screens | **Built** | Email + password. |
 | Company registration | **Built** | Any signed-in person can create a company and becomes its admin. |
-| Employee invitation by email or SMS | **Needs setup** | Share-sheet invite works now (text, email, any app). Automatic email/SMS needs an email and SMS provider account. |
+| Employee invitation by email or SMS | **Needs setup** | Built: invitations go out by email or text once a provider is set up. Share-sheet invite works now. |
 | Company join codes | **Built** | 8-character code without look-alike letters; admins can rotate it. |
 | QR-code employee onboarding | **Built** | Team screen shows a QR code; the phone camera opens JORDAN with the code filled in. |
 | Passwordless authentication option | **Needs setup** | Needs an email provider for sign-in links. |
 | Email and phone verification | **Needs setup** | Needs email and SMS providers. |
-| Forgot/reset password | **Needs setup** | Needs an email provider. Today: support resets access. |
+| Forgot/reset password | **Needs setup** | Built: one-time email link, 30 minutes, signs out other devices. Needs an email provider account (Resend or Postmark). Until then, the company admin or support resets access. |
 | Biometric sign-in | **Built** | App lock with Face ID, Touch ID, fingerprint or the phone passcode, turned on in Me, Security. Safety alerts still show over the lock, and the lock screen keeps a 911 button. Needs testing on real phones. |
 | Multi-factor authentication | **Built** | Authenticator-app codes (TOTP) with 10 one-time recovery codes. Secrets are encrypted with the service's MFA_KEY. |
 | Secure session management | **Built** | Random 256-bit tokens stored hashed, 30-day sliding expiry. |
@@ -219,17 +219,17 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Automatic timestamp | **Built** | Time the report was made on the phone, even if sent later. |
 | GPS-assisted report location | **Built** | Optional, once. |
 | Manual map pin placement | **Built** | Place on map when reporting. |
-| Photo and video attachments | **Needs setup** | Needs a Cloudflare R2 storage bucket; the upload code comes with it. |
+| Photo and video attachments | **Needs setup** | Photos (JPEG, PNG, WebP) and PDFs on hazard reports, incident records and checklist items are built and tested. They turn on when the Cloudflare R2 storage bucket is created; until then photos wait on the phone. Video is not supported yet. |
 | Optional voice-to-text descriptions | **Built** | Microphone button on hazard reports where the phone offers speech recognition; otherwise the keyboard's own microphone. JORDAN receives only text. |
-| Anonymous or confidential reporting option | **Built** | Confidential: hidden from other workers, visible to supervisors. Fully anonymous reporting is not built yet. |
+| Anonymous or confidential reporting option | **Built** | Confidential (hidden from other workers) always; fully anonymous (no one, admins included, can see who sent it, and the name is not stored) when a company admin turns it on. |
 | Offline report creation | **Built** |  |
-| Duplicate report identification | **Built** | The same report sent twice is stored once. Spotting two people reporting the same hazard is not built yet. |
+| Duplicate report identification | **Built** | The same report sent twice is stored once. A report of the same kind at the same jobsite within a day and 100 m is linked to the earlier one, the report screen offers I see it too, and supervisors can close a report as the same as an earlier one. |
 | Immediate supervisor routing | **Built** | High, critical or happening-now reports notify supervisors at once. |
 | Report status tracking | **Built** | Open → acknowledged → in progress → resolved → verified. |
 | Worker follow-up notifications | **Built** | Reporter is told when their report is acknowledged, resolved, verified or reopened. |
 | Hazard assignment and ownership | **Built** |  |
 | Corrective action deadlines | **Built** |  |
-| Before-and-after evidence | **Needs setup** | Needs photo storage (a Cloudflare R2 bucket). Written before-and-after notes work today. |
+| Before-and-after evidence | **Needs setup** | Before and after photo sections on every hazard are built. They turn on with the storage bucket. |
 | Resolution verification | **Built** |  |
 | Hazard reopening | **Built** |  |
 | Complete report audit trail | **Built** | Every action with who and when. |
@@ -246,12 +246,12 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Crew-specific alerts | **Built** |  |
 | Location-targeted alerts | **Built** | Send to people whose check-in was inside the drawn work zone. Depends on check-in location, not live tracking. |
 | Individual worker alerts | **Built** |  |
-| Native push notifications | **Needs setup** | Code is built and off. Needs Apple push key, Firebase project, and a push sender on the server. Until then alerts arrive only while the app is open. |
+| Native push notifications | **Needs setup** | Phone and server code are built and tested. Turns on once the Apple push key and Firebase project are set up. Until then alerts arrive only while the app is open. |
 | In-app emergency alert interface | **Built** | Full-screen alert with sound and vibration while the app is open. |
 | Lock-screen notifications where permitted | **Needs setup** | Comes with push notifications. |
 | Distinct emergency sound patterns | **Built** | In app only. Lock-screen sounds come with push. |
 | Distinct haptic patterns where supported | **Built** | In app only. |
-| SMS fallback where configured | **Needs setup** | Needs an SMS provider account (for example Twilio) and budget. |
+| SMS fallback where configured | **Needs setup** | Built: texts to people who have not answered an emergency alert, when a company admin turns it on. Needs a text-message provider account (Twilio) and budget. |
 | Alert acknowledgment | **Built** | Works offline: queued and clearly marked as not yet sent. |
 | Alert receipt and delivery-state tracking | **Built** | 'Received' means the app loaded it. Push delivery receipts come with push. |
 | Escalation for unacknowledged alerts | **Built** | Emergency alerts unacknowledged after 3 minutes notify all supervisors with names. |
@@ -310,7 +310,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Required and optional questions | **Built** |  |
 | Conditional checklist logic | **Built** | Show a question only after a given answer. |
 | Pass/fail/not-applicable responses | **Built** |  |
-| Photo evidence requirements | **Needs setup** | Questions can be marked photo-required, but photos need file storage (needs setup). |
+| Photo evidence requirements | **Needs setup** | Photo-required checklist questions block finishing until a photo is added. Photos send once the storage bucket exists. |
 | Electronic signatures | **Built** | Typed-name signature with time. |
 | Automatic completion timestamps | **Built** |  |
 | Recurring inspection schedules | **Built** | Required-daily checklists recur every shift. |
@@ -342,7 +342,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Training document uploads | **Needs setup** | Needs file storage. |
 | Role-based training requirements | **Built** | Rules assign a talk to everyone with a role. |
 | Training history export | **Built** | CSV. |
-| Multilingual safety content | **Built** | All app screens and the starter toolbox talks are in English and Spanish. Starter checklist templates are English. Spanish was machine-drafted and needs review by a native speaker who knows road work. |
+| Multilingual safety content | **Built** | All app screens, notifications, starter toolbox talks and starter checklists are in English and Spanish. Spanish was machine-drafted and needs review by a native speaker who knows road work. |
 
 ## 12. Work-zone mapping & location intelligence [Core]
 
@@ -442,7 +442,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Incident severity classification | **Built** |  |
 | Involved personnel records | **Built** |  |
 | Witness statements | **Built** |  |
-| Evidence attachments | **Needs setup** | Needs file storage. Links to hazard reports and emergencies work now. |
+| Evidence attachments | **Needs setup** | Files on incident records are built (restricted incidents stay restricted; legal hold blocks removal). Needs the storage bucket. |
 | Incident timeline | **Built** |  |
 | Investigator assignment | **Built** |  |
 | Root-cause analysis workflow | **Built** | Five-whys and root cause. |
@@ -467,7 +467,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Task dependencies | **Built** | A corrective action can wait on other fixes; it cannot be closed until they are fixed. Loops are refused. |
 | Overdue action reminders | **Built** | Owner and supervisors notified once when overdue. |
 | Escalation of unresolved hazards | **Built** | Overdue items go to supervisors. |
-| Resolution evidence | **Built** | Written resolution note required. Photo evidence needs storage (needs setup). |
+| Resolution evidence | **Built** | Written resolution note required, plus an After photo section on each hazard (photos need the storage bucket). |
 | Supervisor verification | **Built** |  |
 | Reopen failed corrective actions | **Built** |  |
 | Recurring issue identification | **Built** | Third report of the same kind at a jobsite within 14 days flags a recurring risk. |
@@ -484,7 +484,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Safety message broadcasts | **Built** |  |
 | Report-specific comments | **Built** |  |
 | Corrective action discussions | **Built** | Comments on the report. |
-| Mention and assignment notifications | **Built** | Assignment notifications. Mentions are not built yet. |
+| Mention and assignment notifications | **Built** | Assignment notifications, and mentions: pick people in a hazard comment and they are notified. |
 | Required announcement acknowledgments | **Built** |  |
 | Shift handoff notes | **Built** |  |
 | Safety bulletin distribution | **Built** | Announcements marked as safety bulletins. |
@@ -529,14 +529,14 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Hazard resolution time | **Built** |  |
 | Corrective action completion rate | **Built** |  |
 | Alert acknowledgment time | **Built** |  |
-| Alert delivery performance | **Built** | In-app receipts. Push delivery stats wait on push setup. |
+| Alert delivery performance | **Built** | In-app receipts. Push delivery counts are recorded once push is set up. |
 | Inspection completion rates | **Built** |  |
 | Training completion rates | **Built** |  |
 | Exposure-adjusted incident metrics where data permits | **Built** | Incidents per 200,000 checked-in hours once 2,000 hours exist; reports per 1,000 hours once 200 exist. |
 | Data completeness indicators | **Built** |  |
 | Configurable date filters | **Built** |  |
 | Jobsite and region comparisons | **Built** | By jobsite and by region. |
-| Weekly and monthly safety summaries | **Built** | Weekly in-app summary to admins. Email delivery needs an email provider. |
+| Weekly and monthly safety summaries | **Built** | Weekly in-app summary to admins; also by email once an email provider is set up. |
 | CSV and PDF reporting | **Built** | CSV downloads; PDF through print. |
 | Scheduled report distribution | **Needs setup** | Needs an email provider. |
 | Explainable risk indicators without unsupported safety guarantees | **Built** | 'Worth a look' lists reasons, never a score or a safe rating. |
@@ -574,8 +574,8 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Webhook retries and failure handling | **Built** | Retries after 1, 5, 30, 120 and 720 minutes, then marked gave up and admins are told. Manual retry. |
 | Weather provider integration | **Built** | US National Weather Service (free, no key). A commercial provider for lightning and non-US sites needs setup. |
 | Mapping provider integration | **Built** | OpenStreetMap. Production use needs a tile provider account. |
-| Push notification services | **Needs setup** |  |
-| SMS delivery provider | **Needs setup** |  |
+| Push notification services | **Needs setup** | Sender built for Apple and Firebase; needs the accounts and keys. |
+| SMS delivery provider | **Needs setup** | Code works with Twilio; needs an account and a registered number. |
 | External sensor ingestion API | **Needs field validation** | Needs validated sensor hardware first. |
 | Integration configuration dashboard | **Built** | Work, Integrations. |
 | Integration health monitoring | **Built** | Each webhook shows healthy or failing; failures appear in System health. |
@@ -590,7 +590,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Item | Status | Notes |
 | --- | --- | --- |
 | Offline access to current shift details | **Built** | Last loaded home screen and site details. |
-| Offline access to emergency procedures | **Built** | 'What JORDAN can and cannot do' and Call 911 work offline; site emergency plan documents need a signal for now. |
+| Offline access to emergency procedures | **Built** | Emergency info screen with Call 911, assembly point, who to call and the site's emergency action plan text opens with no signal; it is saved on the phone whenever JORDAN is online. |
 | Offline access to cached site information | **Built** |  |
 | Offline hazard reporting | **Built** |  |
 | Offline checklist completion | **Built** |  |
@@ -600,7 +600,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Manual synchronization option | **Built** | 'Try sending now'. |
 | Conflict resolution | **Built** | Hazard actions refuse stale changes; queued items someone already changed are shown as conflicts with the reason, never silently retried. |
 | Duplicate submission prevention | **Built** | Report ids made on the phone. |
-| Attachment upload retries | **Needs setup** | Depends on photo storage (Cloudflare R2). The outbox already retries everything else. |
+| Attachment upload retries | **Needs setup** | Built: photos wait in an encrypted queue on the phone and send once the report they belong to arrives; retries never make copies. Needs the storage bucket. |
 | Visible pending synchronization status | **Built** |  |
 | Network loss warnings | **Built** |  |
 | Clear distinction between queued and transmitted alerts | **Built** | Queued items say 'not sent yet'; declaring an emergency without signal says plainly the crew was NOT alerted. |
@@ -632,7 +632,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Dynamic text sizing | **Built** | Text uses rem units and follows browser and app text size. |
 | Color-independent severity indicators | **Built** | Word + shape + color. |
 | Reduced-motion support | **Built** |  |
-| English and Spanish localization | **Built** | Spanish is machine-drafted; needs review by a native speaker who knows road work. Server-written alert text is English only. |
+| English and Spanish localization | **Built** | Screens, notifications and push text follow each person's language. Spanish is machine-drafted; needs review by a native speaker who knows road work. |
 | Loading skeletons | **Built** |  |
 | Meaningful empty states | **Built** |  |
 | Action confirmation states | **Built** |  |
@@ -655,8 +655,8 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Session expiration and revocation | **Built** |  |
 | Protection against common web and API attacks | **Built** | Parameterized SQL, no HTML injection, CORS limited to the app, security headers. Needs an independent review. |
 | API abuse protection | **Built** | Rate limits on sign-in and join. |
-| Secure attachment handling | **Needs setup** | Depends on photo storage (Cloudflare R2). |
-| Malware scanning for uploads | **Needs setup** | Depends on photo storage and a scanning service. |
+| Secure attachment handling | **Needs setup** | Built: file type checked from the file itself, 10 MB limit, location data removed from photos, files served so they cannot run in the browser, company and incident access rules applied. Needs the storage bucket. |
+| Malware scanning for uploads | **Needs setup** | Built to call a scanning service before a file is kept. Needs the storage bucket and a scanning service account. |
 | Sensitive information redaction in logs | **Built** | Server logs record only the path and error message. |
 | Location consent and disclosure | **Built** |  |
 | On-duty location collection limits | **Built** | Location only when the person attaches it. |
@@ -677,10 +677,10 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | Production relational database | **Needs setup** | Cloudflare D1; to be created at deploy. |
 | Database migrations | **Built** | Five ordered migrations. |
 | Geospatial data support | **Built** | Points, lines and polygons for zones, restricted areas and routes; GeoJSON (WZDx) output. |
-| Secure object storage | **Needs setup** | Needs a Cloudflare R2 bucket for photos and files. |
+| Secure object storage | **Needs setup** | Code is built for Cloudflare R2. Needs the bucket created on the production account. |
 | Background job processing | **Built** | Cron every 5 minutes for escalations and overdue actions. |
 | Real-time event delivery | **Built** | Polling every 15 seconds while the app is open. Push comes once push accounts are set up. |
-| Push notification infrastructure | **Needs setup** |  |
+| Push notification infrastructure | **Needs setup** | Sender built, with retries and clean-up of phones that are gone; needs the accounts and keys. |
 | Durable alert event processing | **Built** | Alerts and receipts are stored before anything is sent. |
 | Idempotent event handling | **Built** | Reports, check-ins, acknowledgments and roll calls are safe to resend. |
 | Retry queues | **Built** | Push and webhook deliveries retry on a schedule. |
@@ -752,7 +752,7 @@ JORDAN Intelligence, Drive, Government, Hardware, Enterprise and Public are post
 | --- | --- | --- |
 | Unit tests | **Built** | 14 API test groups, run with node --test. |
 | API integration tests | **Built** |  |
-| End-to-end user journey tests | **Built** | Browser walk-through of worker and foreman journeys at phone size. Not yet in CI. |
+| End-to-end user journey tests | **Built** | Browser walk-through of worker and foreman journeys at phone size runs on every push, with accessibility checks. |
 | Role and permission tests | **Built** |  |
 | Cross-company isolation tests | **Built** |  |
 | iOS physical device testing | **Needs setup** |  |

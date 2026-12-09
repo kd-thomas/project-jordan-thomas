@@ -17,7 +17,7 @@ This file is the GitHub entry point to that page. It also points to the detailed
 
 ## Where JORDAN is now
 
-*Updated December 8, 2026.*
+*Updated December 9, 2026.*
 
 | Phase | Status |
 |---|---|
@@ -43,9 +43,9 @@ These are waiting on accounts, service providers, funding or legal review:
 
 - hosting the app and its database
 - Apple and Google developer accounts and store listings
-- push notifications (built, but switched off until set up)
-- email and text message delivery (invites, password resets)
-- photo and file storage (and the before-and-after photos, upload retries and virus scanning that depend on it)
+- push notifications (built; switches on once the Apple push key and Firebase project are added)
+- email and text message delivery (built for password resets, invitations, weekly summaries and texts when nobody answers an emergency alert; switches on once an email or text provider is added)
+- photo and file storage (before-and-after photos, checklist photos and incident files are built; they switch on once the storage bucket is created, and virus scanning once a scanning service is added)
 - the staging and production Cloudflare databases, and the deploy token for the release workflow
 - final privacy policy and terms, reviewed by a lawyer
 - review of the starter checklists and toolbox talks by a safety professional
