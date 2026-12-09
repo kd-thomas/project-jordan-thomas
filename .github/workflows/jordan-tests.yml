@@ -13,6 +13,26 @@ jobs:
         with:
           node-version: 22
       - run: node --test 'apps/worksite-link/backend/test/*.test.mjs'
+  walkthrough:
+    # A worker and a foreman use the real screens in a phone-sized browser.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the browser and the accessibility checker
+        working-directory: e2e
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Start JORDAN on this machine
+        run: |
+          node e2e/serve.mjs 8788 > serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8788/api/v1/health > /dev/null && break; sleep 1; done
+      - name: Walk through the app
+        run: node e2e/walkthrough.mjs
+      - name: Server log
+        if: failure()
+        run: cat serve.log
   dependencies:
     runs-on: ubuntu-latest
     steps:
