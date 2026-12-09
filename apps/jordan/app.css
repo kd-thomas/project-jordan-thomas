@@ -535,3 +535,10 @@ fieldset.days legend { font-weight: 800; margin-bottom: 6px; }
 .photo-add:focus-within { outline: 3px solid var(--lane-yellow, #ffd400); outline-offset: 2px; }
 @media print { .photo-picker .row-actions, .photo-remove { display: none !important; } }
 .notice { margin: 0; padding: 10px 12px; border-left: 6px solid var(--guide-blue, #0b56c4); background: #e8f0fd; color: #0a2f6b; font-weight: 800; border-radius: 4px; }
+.choices.one { grid-template-columns: 1fr; }
+.choice.wide span { text-align: left; justify-content: flex-start; display: block; padding: 12px 14px; line-height: 1.3; }
+.choice.wide small { font-weight: 600; text-transform: none; letter-spacing: 0; }
+.chip-x { border: 0; background: none; font-size: 1.2rem; line-height: 1; min-width: 32px; min-height: 32px; cursor: pointer; color: inherit; }
+.similar-item { display: grid; gap: 8px; padding: 10px 0; border-top: 2px solid #d5dae0; }
+.similar-item a { color: inherit; font-weight: 700; }
+.similar-item .btn { justify-self: start; }

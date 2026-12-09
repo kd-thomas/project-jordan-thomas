@@ -930,6 +930,8 @@ async function settingsScreen() {
     field(t("Main state you work in"), select("jurisdiction", [["", t("Not set")], ...states.map((c) => [c, c])], s.jurisdiction),
       jurisdiction ? t(jurisdiction.summary) : t("Used to point incident reporters to the right safety agency.")),
     check("requireAdminMfa", t("Require two-step sign-in for every admin"), s.requireAdminMfa),
+    check("allowAnonymousReports", t("Accept anonymous hazard reports"), s.allowAnonymousReports),
+    hint(t("Workers can choose to send a report without their name. No one, admins included, can see who sent it or follow up with them.")),
     hint(t("Turn on two-step sign-in for yourself first, in Me, Security.")),
     h("button", { class: "btn block", type: "submit" }, t("Save settings")));
   submitter(form, async (d) => {

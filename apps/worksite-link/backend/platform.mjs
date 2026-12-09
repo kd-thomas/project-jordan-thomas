@@ -335,7 +335,8 @@ async function me(env, ctx) {
     "SELECT c.id AS companyId, c.name AS companyName, m.role FROM memberships m JOIN companies c ON c.id = m.company_id " +
     "WHERE m.user_id = ? AND m.status = 'active' ORDER BY c.name"
   ).bind(ctx.userId).all();
-  return json({ user, memberships, companyId: ctx.companyId, role: ctx.role });
+  const settings = ctx.companyId ? companySettings((await env.DB.prepare("SELECT settings FROM companies WHERE id = ?").bind(ctx.companyId).first())?.settings) : null;
+  return json({ user, memberships, companyId: ctx.companyId, role: ctx.role, companyOptions: settings ? { allowAnonymousReports: settings.allowAnonymousReports } : null });
 }
 
 async function updateProfile(request, env, ctx) {
@@ -813,8 +814,11 @@ function presentHazard(row, ctx) {
     severity: row.severity, nearMiss: Boolean(row.near_miss), happeningNow: Boolean(row.happening_now),
     note: row.hidden_at ? (SUPERVISORS.includes(ctx.role) ? row.note : "Note hidden by an admin.") : row.note, latitude: row.latitude, longitude: row.longitude, status: row.status,
     confidential: Boolean(row.confidential),
+    anonymous: Boolean(row.anonymous),
+    possibleDuplicateOf: row.possible_duplicate_of ?? null,
+    duplicateOf: row.duplicate_of ?? null,
     noteHidden: Boolean(row.hidden_at),
-    reporterName: row.confidential && !SUPERVISORS.includes(ctx.role) ? (row.reporter_user_id === ctx.userId ? "You" : "Confidential") : (row.reporter_name ?? "Former member"),
+    reporterName: row.anonymous ? "Anonymous" : row.confidential && !SUPERVISORS.includes(ctx.role) ? (row.reporter_user_id === ctx.userId ? "You" : "Confidential") : (row.reporter_name ?? "Former member"),
     mine: row.reporter_user_id === ctx.userId,
     assignedUserId: row.assigned_user_id, assignedName: row.assigned_name, dueAt: row.due_at,
     reportedAt: row.reported_at, updatedAt: row.updated_at,
@@ -861,22 +865,35 @@ async function createHazard(request, env, ctx) {
   const [latitude, longitude] = point(input);
   const stamp = now();
   const reportedAt = isoTime(input.reportedAt, "Report time") ?? stamp;
+  // Anonymous: no one, supervisors included, can see who sent it, and JORDAN
+  // does not store it. Only when the company has turned anonymous reports on.
+  let anonymous = false;
+  if (input.anonymous === true) {
+    const settings = companySettings((await env.DB.prepare("SELECT settings FROM companies WHERE id = ?").bind(ctx.companyId).first())?.settings);
+    if (!settings.allowAnonymousReports) fail(403, "Your company does not accept anonymous reports. Use \"keep my name from other workers\" instead.");
+    anonymous = true;
+  }
+  const reporterId = anonymous ? null : ctx.userId;
   const fields = {
     category: oneOf(input.category, HAZARD_CATEGORIES, "Category"),
     severity: oneOf(input.severity, SEVERITIES, "Severity", "medium"),
     near_miss: input.nearMiss ? 1 : 0,
     happening_now: input.happeningNow ? 1 : 0,
-    confidential: input.confidential ? 1 : 0,
+    confidential: input.confidential || anonymous ? 1 : 0,
     note: text(input.note, 2000, { required: true, field: "Description" }),
   };
+  const earlier = await similarHazard(env, ctx.companyId, site.id, fields.category, latitude, longitude);
   await env.DB.batch([
     env.DB.prepare(
-      "INSERT INTO hazards (id, company_id, jobsite_id, reporter_user_id, confidential, category, severity, near_miss, happening_now, note, latitude, longitude, reported_at, created_at, updated_at) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    ).bind(hazardId, ctx.companyId, site.id, ctx.userId, fields.confidential, fields.category, fields.severity, fields.near_miss,
+      "INSERT INTO hazards (id, company_id, jobsite_id, reporter_user_id, confidential, anonymous, possible_duplicate_of, category, severity, near_miss, happening_now, note, latitude, longitude, reported_at, created_at, updated_at) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(hazardId, ctx.companyId, site.id, reporterId, fields.confidential, anonymous ? 1 : 0, earlier?.id ?? null, fields.category, fields.severity, fields.near_miss,
       fields.happening_now, fields.note, latitude, longitude, reportedAt, stamp, stamp),
     env.DB.prepare("INSERT INTO hazard_events (id, hazard_id, company_id, user_id, type, created_at) VALUES (?, ?, ?, ?, 'reported', ?)")
-      .bind(uuid(), hazardId, ctx.companyId, ctx.userId, stamp),
+      .bind(uuid(), hazardId, ctx.companyId, reporterId, stamp),
+    // The earlier report shows that someone else saw the same thing.
+    ...(earlier ? [env.DB.prepare("INSERT INTO hazard_events (id, hazard_id, company_id, user_id, type, note, created_at) VALUES (?, ?, ?, NULL, 'seen_again', ?, ?)")
+      .bind(uuid(), earlier.id, ctx.companyId, "Another report may be the same hazard: /hazards/" + hazardId, stamp)] : []),
   ]);
 
   // Automations: route serious reports to supervisors right away, and flag
@@ -885,10 +902,10 @@ async function createHazard(request, env, ctx) {
   if (["high", "critical"].includes(fields.severity) || fields.happening_now) {
     await notify(env, ctx.companyId, supervisors, {
       kind: "hazard.serious",
-      title: (fields.happening_now ? "Happening now: " : "") + fields.category + " at " + site.name,
+      title: (fields.happening_now ? "Happening now: " : "") + (earlier ? "Reported again: " : "") + fields.category + " at " + site.name,
       body: "[" + fields.severity + "] " + fields.note.slice(0, 200),
       link: "/hazards/" + hazardId,
-    }, ctx.userId);
+    }, reporterId ?? undefined);
   }
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
   const { count } = await env.DB.prepare(
@@ -906,6 +923,39 @@ async function createHazard(request, env, ctx) {
   return getHazard(env, ctx, hazardId, 201);
 }
 
+// An open report of the same kind at the same jobsite in the last day, close
+// by when both have a location. Used to link, never to refuse, a report.
+const SAME_PLACE_METERS = 100;
+async function similarHazard(env, companyId, jobsiteId, category, latitude, longitude, exceptId) {
+  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const { results } = await env.DB.prepare(
+    "SELECT id, latitude, longitude, note, created_at FROM hazards WHERE company_id = ? AND jobsite_id = ? AND category = ? AND created_at >= ? " +
+    "AND status IN ('open', 'acknowledged', 'in_progress') AND duplicate_of IS NULL AND id != ? ORDER BY created_at DESC LIMIT 20"
+  ).bind(companyId, jobsiteId, category, since, exceptId ?? "").all();
+  return results.find((h) => latitude == null || h.latitude == null || distanceMeters(latitude, longitude, h.latitude, h.longitude) <= SAME_PLACE_METERS) ?? null;
+}
+
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180;
+  const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(a));
+}
+
+// Before sending: open reports that may already cover this hazard.
+async function similarHazards(url, env, ctx) {
+  requireCompany(ctx);
+  const site = await companyRow(env.DB, ctx, "jobsites", url.searchParams.get("jobsiteId"), "Jobsite");
+  const category = oneOf(url.searchParams.get("category"), HAZARD_CATEGORIES, "Category");
+  const lat = url.searchParams.get("latitude"), lng = url.searchParams.get("longitude");
+  const [latitude, longitude] = lat && lng ? point({ latitude: Number(lat), longitude: Number(lng) }) : [null, null];
+  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const { results } = await env.DB.prepare(hazardSelect +
+    "WHERE h.company_id = ? AND h.jobsite_id = ? AND h.category = ? AND h.created_at >= ? AND h.status IN ('open', 'acknowledged', 'in_progress') AND h.duplicate_of IS NULL ORDER BY h.created_at DESC LIMIT 20"
+  ).bind(ctx.companyId, site.id, category, since).all();
+  const near = results.filter((h) => latitude == null || h.latitude == null || distanceMeters(latitude, longitude, h.latitude, h.longitude) <= SAME_PLACE_METERS);
+  return json({ hazards: near.slice(0, 5).map((row) => presentHazard(row, ctx)) });
+}
+
 async function getHazard(env, ctx, hazardId, status = 200) {
   requireCompany(ctx);
   const row = await env.DB.prepare(hazardSelect + "WHERE h.id = ? AND h.company_id = ?").bind(id(hazardId), ctx.companyId).first();
@@ -920,7 +970,7 @@ async function getHazard(env, ctx, hazardId, status = 200) {
     hazard,
     events: events.map((e) => ({
       ...e,
-      userName: hidden && e.type === "reported" ? hazard.reporterName : (e.userName ?? "Former member"),
+      userName: (hidden || row.anonymous) && e.type === "reported" ? hazard.reporterName : e.type === "seen_again" ? null : (e.userName ?? "Former member"),
       userId: undefined,
     })),
   }, status);
@@ -935,8 +985,28 @@ async function hazardAction(request, env, ctx, hazardId) {
   const stamp = now();
   const updates = {};
 
+  let mentioned = [];
   if (action === "comment") {
     if (!note) fail(400, "Write a comment.");
+    // People picked with @ in the app. Only active members of this company.
+    const asked = [...new Set((Array.isArray(input.mentions) ? input.mentions : []).slice(0, 10).map((m) => id(m, "Person")))];
+    if (asked.length) {
+      const { results } = await env.DB.prepare(
+        `SELECT user_id FROM memberships WHERE company_id = ? AND status = 'active' AND user_id IN (${asked.map(() => "?").join(",")})`
+      ).bind(ctx.companyId, ...asked).all();
+      mentioned = results.map((r) => r.user_id);
+    }
+  } else if (action === "seen_too") {
+    // "I see it too": adds weight without a second report.
+    if (["resolved", "verified"].includes(row.status)) fail(409, "This report is already closed. Send a new report if the hazard is back.");
+  } else if (action === "duplicate") {
+    requireRole(ctx, SUPERVISORS, "hazards.manage");
+    const original = await companyRow(env.DB, ctx, "hazards", input.duplicateOf, "Original report");
+    if (original.id === row.id) fail(400, "Pick a different report.");
+    if (original.duplicate_of) fail(400, "That report is itself a duplicate. Pick the original.");
+    if (["resolved", "verified"].includes(row.status)) fail(409, "This report changed. Refresh and try again.");
+    updates.duplicate_of = original.id;
+    updates.status = "verified";
   } else if (action === "assign") {
     requireRole(ctx, SUPERVISORS, "hazards.manage");
     const assignee = id(input.assigneeId, "Assignee");
@@ -946,6 +1016,7 @@ async function hazardAction(request, env, ctx, hazardId) {
     updates.assigned_user_id = assignee;
     updates.due_at = isoTime(input.dueAt, "Deadline");
   } else if (HAZARD_FLOW[action]) {
+    if (action === "reopen") updates.duplicate_of = null;
     const isAssignee = row.assigned_user_id === ctx.userId;
     const supervisor = SUPERVISORS.includes(ctx.role);
     if (!supervisor && !(isAssignee && ["start", "resolve"].includes(action))) fail(403, "Your role cannot do that.");
@@ -973,8 +1044,21 @@ async function hazardAction(request, env, ctx, hazardId) {
     ).bind(...Object.values(updates), stamp, row.id, ctx.companyId));
   }
   statements.push(env.DB.prepare("INSERT INTO hazard_events (id, hazard_id, company_id, user_id, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(uuid(), row.id, ctx.companyId, ctx.userId, action, note, stamp));
+    .bind(uuid(), row.id, ctx.companyId, ctx.userId, action, action === "duplicate" ? ("Same hazard as /hazards/" + updates.duplicate_of + (note ? ". " + note : "")) : note, stamp));
   await env.DB.batch(statements);
+
+  if (mentioned.length) {
+    const who = (await env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(ctx.userId).first())?.name ?? "Someone";
+    await notify(env, ctx.companyId, mentioned, {
+      kind: "hazard.mention", title: who + " mentioned you on " + row.category, body: note.slice(0, 300), link: "/hazards/" + row.id,
+    }, ctx.userId);
+  }
+  if (action === "duplicate") {
+    await notify(env, ctx.companyId, [row.reporter_user_id], {
+      kind: "hazard.update", title: "Your report was linked to an earlier one: " + row.category,
+      body: "Someone reported the same hazard first. Updates continue on that report.", link: "/hazards/" + updates.duplicate_of,
+    }, ctx.userId);
+  }
 
   // Automations: tell the new owner, and close the loop with the reporter.
   if (action === "assign") {
@@ -1469,6 +1553,7 @@ async function routePlatform(request, env, url) {
     if (path === "/crews" && method === "POST") return await saveCrew(request, env, ctx);
     if ((m = route(/^\/crews\/([^/]+)$/)) && method === "PUT") return await saveCrew(request, env, ctx, m[1]);
 
+    if (path === "/hazards/similar" && method === "GET") return await similarHazards(url, env, ctx);
     if (path === "/hazards" && method === "GET") return await listHazards(url, env, ctx);
     if (path === "/hazards" && method === "POST") return await createHazard(request, env, ctx);
     if ((m = route(/^\/hazards\/([^/]+)$/)) && method === "GET") return await getHazard(env, ctx, m[1]);

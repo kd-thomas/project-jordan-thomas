@@ -89,6 +89,7 @@ const DEFAULT_SETTINGS = {
   locationRetentionDays: 90,
   weeklySummary: true,
   requireAdminMfa: false,
+  allowAnonymousReports: false,
   timeZone: "America/New_York",
   jurisdiction: "",
 };
@@ -150,6 +151,7 @@ async function saveSettings(request, env, ctx) {
     locationRetentionDays: clamp(input.locationRetentionDays, 7, 730, "Location retention"),
     weeklySummary: Boolean(input.weeklySummary),
     requireAdminMfa: Boolean(input.requireAdminMfa),
+    allowAnonymousReports: Boolean(input.allowAnonymousReports),
     timeZone: validTimeZone(input.timeZone),
     jurisdiction: input.jurisdiction ? oneOf(String(input.jurisdiction).toUpperCase(), US_STATES, "State") : "",
   };

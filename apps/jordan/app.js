@@ -427,6 +427,7 @@ on(/^\/report$/, async (params) => {
   });
   // Or drop a pin on the jobsite map where the hazard is.
   const pinMap = h("div", { class: "map", hidden: true });
+  const similar = h("div", { "aria-live": "polite" });
   // Photos are saved against the report's id now and send once the report has arrived.
   const hazardId = crypto.randomUUID();
   const photos = photoPicker({ entity: "hazard", entityId: hazardId, phase: "before", remote: false, title: t("Photos (optional)") });
@@ -451,14 +452,36 @@ on(/^\/report$/, async (params) => {
     })(),
     sites.length > 1 ? field(t("Jobsite"), select("jobsiteId", sites.map((s) => [s.id, s.name]), chosenSite)) : h("input", { type: "hidden", name: "jobsiteId", value: chosenSite }),
     h("div", { class: "row-actions", style: "align-items:center" }, locate, pin, location), pinMap,
+    similar,
     photos,
-    check("confidential", t("Keep my name from other workers (supervisors still see it)")),
+    nameChoice(),
     h("button", { class: "btn hazard block big", type: "submit" }, t("Send report")));
+  // Already reported nearby? Offer "I see it too" before a second report.
+  const checkSimilar = async () => {
+    const category = form.querySelector('input[name="category"]:checked')?.value;
+    const jobsiteId = form.jobsiteId?.value || chosenSite;
+    if (!category || !net.online) return similar.replaceChildren();
+    const query = "?jobsiteId=" + jobsiteId + "&category=" + encodeURIComponent(category) + (coords ? "&latitude=" + coords.latitude + "&longitude=" + coords.longitude : "");
+    const found = await api.get("/hazards/similar" + query).catch(() => null);
+    if (!found?.hazards.length) return similar.replaceChildren();
+    similar.replaceChildren(h("div", { class: "plate" },
+      h("p", { class: "sign-title" }, t("Already reported nearby?")),
+      h("p", { class: "hint" }, t("If one of these is the same hazard, tap I see it too. Supervisors see that more people noticed it. If it is different or worse, send your own report.")),
+      h("div", { class: "list" }, found.hazards.map((hz) => h("div", { class: "similar-item" },
+        h("a", { href: "#/hazards/" + hz.id }, ago(hz.reportedAt) + ": " + hz.note.slice(0, 100)),
+        h("button", { class: "btn plain small", type: "button", onClick: async () => {
+          try { await api.post("/hazards/" + hz.id + "/actions", { action: "seen_too" }); toast(t("Thanks. Supervisors can see you saw it too.")); go("/hazards/" + hz.id); }
+          catch (error) { toast(error.message); }
+        } }, t("I see it too")))))));
+  };
+  form.addEventListener("change", (e) => { if (e.target.name === "category" || e.target.name === "jobsiteId") checkSimilar(); });
   submitter(form, async (data) => {
+    if (data.identity) { data.confidential = data.identity !== "named"; data.anonymous = data.identity === "anonymous"; delete data.identity; }
     const body = { ...data, id: hazardId, reportedAt: new Date().toISOString(), ...(coords || {}) };
     const result = await send("hazard", "POST", "/hazards", body, t("Hazard report") + ": " + t(data.category));
     await releaseUploads("hazard", hazardId);
     if (result.sent) {
+      if (data.anonymous) { toast(t("Sent without your name.")); return go("/hazards/" + result.data.hazard.id); }
       toast(photos.count() ? t("Report sent. Photos are sending.") : t("Report sent to your supervisors."));
       go("/hazards/" + result.data.hazard.id);
     } else {
@@ -468,6 +491,18 @@ on(/^\/report$/, async (params) => {
   });
   paint(screen({ title: t("Report a hazard"), back: "/home", lead: t("If anyone is in danger now, move to safety and use your site's emergency procedure first.") }, form));
 });
+
+// Who sees the reporter's name. Anonymous only when the company allows it.
+function nameChoice() {
+  if (!state.me?.companyOptions?.allowAnonymousReports) return check("confidential", t("Keep my name from other workers (supervisors still see it)"));
+  const option = (value, label, detail, checked) => h("label", { class: "choice wide" },
+    h("input", { type: "radio", name: "identity", value, checked }), h("span", {}, h("strong", {}, label), h("br"), h("small", {}, detail)));
+  return h("fieldset", { style: "border:0;padding:0;margin:0 0 12px" }, h("legend", { class: "label" }, t("Who sees your name?")),
+    h("div", { class: "choices one" },
+      option("named", t("Everyone in my company"), t("Supervisors can follow up with you."), true),
+      option("confidential", t("Supervisors only"), t("Other workers see it as confidential."), false),
+      option("anonymous", t("No one"), t("JORDAN does not keep your name. No one can ask you questions or tell you when it is fixed."), false)));
+}
 
 on(/^\/hazards$/, async (params) => {
   const view = params.get("view") || (isSupervisor() ? "open" : "mine");
@@ -490,6 +525,14 @@ on(/^\/hazards$/, async (params) => {
     pending.length ? [h("h2", {}, t("Waiting to send")), h("div", { class: "list" }, pending.map((p) => row({ title: p.label, detail: t("Saved {time}. Not sent yet.", { time: when(p.queuedAt) }) })))] : null,
     data.hazards.length ? h("div", { class: "list" }, data.hazards.map(hazardRow)) : empty(t("No reports here."))));
 });
+
+const EVENT_LABEL = { reported: "Reported", seen_again: "Reported again", seen_too: "Seen too", duplicate: "Closed as duplicate", comment: "Comment" };
+
+// Notes can name another report as /hazards/<id>: show it as a link.
+function linkedNote(text) {
+  const parts = text.split(/(\/hazards\/[a-f0-9-]{36})/);
+  return parts.map((part) => (/^\/hazards\/[a-f0-9-]{36}$/.test(part) ? h("a", { href: "#" + part }, t("the other report")) : part));
+}
 
 function hazardRow(hz) {
   return row({
@@ -521,7 +564,25 @@ on(/^\/hazards\/([a-f0-9-]{36})$/, async (hazardId) => {
   if ((supervisor || mineToWork) && ["open", "acknowledged", "in_progress"].includes(hazard.status)) buttons.push(h("button", { class: "btn plain", type: "button", onClick: act("resolve") }, t("Mark resolved")));
   if (supervisor && hazard.status === "resolved") buttons.push(h("button", { class: "btn", type: "button", onClick: act("verify") }, t("Verify fix")));
   if (supervisor && ["resolved", "verified"].includes(hazard.status)) buttons.push(h("button", { class: "btn hazard", type: "button", onClick: act("reopen") }, t("Reopen")));
-  buttons.push(h("button", { class: "btn ghost", type: "button", onClick: act("comment") }, t("Add comment")));
+  // Mentions: pick people to notify about this comment.
+  const mentions = new Map();
+  const chips = h("div", { class: "row-actions" });
+  const drawChips = () => chips.replaceChildren(...[...mentions].map(([uid, name]) => h("span", { class: "chip" }, "@" + name,
+    h("button", { type: "button", class: "chip-x", "aria-label": t("Remove {name}", { name }), onClick: () => { mentions.delete(uid); drawChips(); } }, "×"))));
+  const people = (await api.get("/company/members").catch(() => ({ members: [] }))).members.filter((m) => m.status === "active" && m.id !== state.me.user.id);
+  const mentionPick = select("mention", [["", t("Mention someone…")], ...people.map((m) => [m.id, m.name])], "", { "aria-label": t("Mention someone") });
+  mentionPick.addEventListener("change", () => {
+    const person = people.find((m) => m.id === mentionPick.value);
+    if (person) { mentions.set(person.id, person.name); drawChips(); }
+    mentionPick.value = "";
+  });
+  buttons.push(h("button", { class: "btn ghost", type: "button", onClick: async () => {
+    if (!note.value) return status.replaceChildren(message("error", t("Write a comment.")));
+    await act("comment", { mentions: [...mentions.keys()] })();
+  } }, t("Add comment")));
+  const open = ["open", "acknowledged", "in_progress"].includes(hazard.status);
+  if (open && !hazard.mine) buttons.push(h("button", { class: "btn ghost", type: "button", onClick: act("seen_too") }, t("I see it too")));
+  if (supervisor && open && hazard.possibleDuplicateOf) buttons.push(h("button", { class: "btn ghost", type: "button", onClick: act("duplicate", { duplicateOf: hazard.possibleDuplicateOf }) }, t("Close as same as the earlier report")));
   if (supervisor) {
     buttons.push(h("button", { class: "btn ghost", type: "button", onClick: async () => {
       status.replaceChildren();
@@ -541,13 +602,17 @@ on(/^\/hazards\/([a-f0-9-]{36})$/, async (hazardId) => {
       h("button", { class: "btn plain", type: "button", onClick: () => who.value ? act("assign", { assigneeId: who.value, dueAt: due.value ? new Date(due.value).toISOString() : null })() : status.replaceChildren(message("error", t("Choose an owner."))) }, t("Assign")));
   }
 
-  actions.append(field(t("Note (required to resolve or reopen)"), note), h("div", { class: "row-actions" }, buttons), status);
+  actions.append(field(t("Note (required to resolve or reopen)"), note), people.length ? field(t("Mention"), mentionPick) : null, chips, h("div", { class: "row-actions" }, buttons), status);
   paint(screen({ title: t(hazard.category), back: "/hazards" },
     h("div", { class: "row-actions", style: "margin-bottom:12px" },
       badge("sev", hazard.severity, t(SEVERITY_LABEL[hazard.severity])),
       h("span", { class: "badge status" }, t(STATUS_LABEL[hazard.status])),
       hazard.nearMiss ? h("span", { class: "badge status" }, t("Near miss")) : null,
-      hazard.happeningNow ? h("span", { class: "badge sev-warning" }, t("Was happening now")) : null),
+      hazard.happeningNow ? h("span", { class: "badge sev-warning" }, t("Was happening now")) : null,
+      hazard.duplicateOf ? h("span", { class: "badge status" }, t("Duplicate")) : null),
+    hazard.duplicateOf ? h("p", { class: "notice", style: "margin-bottom:12px" }, t("Same hazard as an earlier report. "), h("a", { href: "#/hazards/" + hazard.duplicateOf }, t("Open the earlier report"))) : null,
+    hazard.anonymous ? h("p", { class: "notice", style: "margin-bottom:12px" }, t("Sent without a name. Comments and actions on this page show the name of whoever adds them.")) : null,
+    !hazard.duplicateOf && hazard.possibleDuplicateOf ? h("p", { class: "notice", style: "margin-bottom:12px" }, t("This may be the same hazard as an earlier report. "), h("a", { href: "#/hazards/" + hazard.possibleDuplicateOf }, t("Open the earlier report"))) : null,
     h("div", { class: "plate" },
       h("p", { style: "margin-top:0;white-space:pre-wrap" }, hazard.note),
       h("p", { class: "muted", style: "margin-bottom:0" }, [hazard.jobsiteName, t("Reported by {name}", { name: t(hazard.reporterName) }), when(hazard.reportedAt)].join(" · ")),
@@ -561,7 +626,8 @@ on(/^\/hazards\/([a-f0-9-]{36})$/, async (hazardId) => {
     h("h2", {}, t("Actions")), actions,
     await hazardExtras(hazard),
     h("h2", {}, t("History")),
-    h("ol", { class: "timeline" }, events.map((e) => h("li", {}, h("strong", {}, t(e.type === "reported" ? "Reported" : e.type.replace(/^./, (c) => c.toUpperCase()))), " · ", e.userName, " · ", when(e.createdAt), e.note ? h("div", {}, e.note) : null)))));
+    h("ol", { class: "timeline" }, events.map((e) => h("li", {}, h("strong", {}, t(EVENT_LABEL[e.type] ?? e.type.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))),
+      e.userName ? [" · ", e.userName] : hazard.anonymous && e.type === "reported" ? [" · ", t("Anonymous")] : null, " · ", when(e.createdAt), e.note ? h("div", {}, linkedNote(e.note)) : null)))));
 });
 
 // ---- Alerts -----------------------------------------------------------------
