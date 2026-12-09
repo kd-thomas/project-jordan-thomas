@@ -4,6 +4,7 @@ import { handleWorkday, runWorkdayAutomations, workdayHome, insideZone, companyS
 import { handleCompanyPlatform, permissionsFor, enqueueEvent, recordServiceEvent, runCompanyAutomations } from "./company.mjs";
 import { queueJob } from "./integrations.mjs";
 import { handleFiles } from "./files.mjs";
+import { localize } from "./localize.mjs";
 //
 // Accounts, companies and roles, jobsites, crews and check-in, hazard
 // reports, alerts and emergencies. Every company-owned query is scoped by
@@ -238,6 +239,16 @@ export async function supervisorsOf(db, companyId) {
   return results.map((r) => r.user_id);
 }
 
+export async function languagesOf(db, ids) {
+  const out = new Map();
+  for (let i = 0; i < ids.length; i += 90) {
+    const chunk = ids.slice(i, i + 90);
+    const { results } = await db.prepare(`SELECT id, language FROM users WHERE id IN (${chunk.map(() => "?").join(",")})`).bind(...chunk).all();
+    for (const r of results) out.set(r.id, r.language === "es" ? "es" : "en");
+  }
+  return out;
+}
+
 // Writes to each person's inbox, and sends a push when push is set up.
 export async function notify(env, companyId, userIds, { kind, title, body, link }, exceptUserId) {
   let ids = [...new Set(userIds.filter(Boolean))].filter((u) => u !== exceptUserId);
@@ -251,10 +262,27 @@ export async function notify(env, companyId, userIds, { kind, title, body, link 
   }
   if (!ids.length) return 0;
   const stamp = now();
-  await env.DB.batch(ids.map((userId) => env.DB.prepare(
-    "INSERT INTO notifications (id, company_id, user_id, kind, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-  ).bind(uuid(), companyId, userId, kind, title.slice(0, 120), body.slice(0, 500), link ?? null, stamp)));
-  if (env.PUSH) await env.PUSH.send(env, ids, { title, body, link }).catch((e) => queueJob(env, "push", { userIds: e.userIds ?? ids, message: { title, body, link } }, e));
+  // Each person gets the message in the language they chose in JORDAN.
+  const languages = await languagesOf(env.DB, ids);
+  const byLanguage = new Map();
+  for (const userId of ids) {
+    const language = languages.get(userId) ?? "en";
+    if (!byLanguage.has(language)) byLanguage.set(language, { ids: [], title: localize(language, title), body: localize(language, body ?? "") });
+    byLanguage.get(language).ids.push(userId);
+  }
+  const statements = [];
+  for (const group of byLanguage.values()) {
+    for (const userId of group.ids) statements.push(env.DB.prepare(
+      "INSERT INTO notifications (id, company_id, user_id, kind, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(uuid(), companyId, userId, kind, group.title.slice(0, 120), group.body.slice(0, 500), link ?? null, stamp));
+  }
+  await env.DB.batch(statements);
+  if (env.PUSH) {
+    for (const group of byLanguage.values()) {
+      const message = { title: group.title, body: group.body, link };
+      await env.PUSH.send(env, group.ids, message).catch((e) => queueJob(env, "push", { userIds: e.userIds ?? group.ids, message }, e));
+    }
+  }
   return ids.length;
 }
 

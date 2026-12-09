@@ -293,9 +293,9 @@ async function checklistsScreen() {
   const site = state.home?.jobsite;
   const pending = runs.filter((r) => r.approval === "pending");
   paint(screen({ title: t("Checklists"), back: "/work", lead: site ? t("For {site}", { site: site.name }) : null },
-    sup && pending.length ? section(t("Waiting for your approval"), h("div", { class: "list" }, pending.map((r) => row({ title: r.templateName, detail: [r.jobsiteName, r.userName, when(r.completedAt)].join(" · "), href: "#/checklists/runs/" + r.id })))) : null,
+    sup && pending.length ? section(t("Waiting for your approval"), h("div", { class: "list" }, pending.map((r) => row({ title: t(r.templateName), detail: [r.jobsiteName, r.userName, when(r.completedAt)].join(" · "), href: "#/checklists/runs/" + r.id })))) : null,
     ...section(t("Start a checklist"), h("div", { class: "list" }, templates.map((tp) => row({
-      title: tp.name, detail: [tp.requiredDaily ? t("Required every shift") : null, tp.requiresApproval ? t("Needs supervisor approval") : null, t("{n} questions", { n: tp.items.length }), "v" + tp.version].filter(Boolean).join(" · "),
+      title: t(tp.name), detail: [tp.requiredDaily ? t("Required every shift") : null, tp.requiresApproval ? t("Needs supervisor approval") : null, t("{n} questions", { n: tp.items.length }), "v" + tp.version].filter(Boolean).join(" · "),
       href: "#/checklists/do/" + tp.id + (site ? "?site=" + site.id : ""),
     })))),
     hint(starterNote),
@@ -304,7 +304,7 @@ async function checklistsScreen() {
       site ? h("a", { class: "btn plain", href: "#/sites/" + site.id + "/readiness" }, t("Jobsite readiness")) : null,
       h("button", { class: "btn ghost", type: "button", onClick: async () => toast(t("Saved {name}", { name: await download("/exports/checklists.csv") })) }, t("Export CSV"))) : null,
     ...section(sup ? t("Recent") : t("Your recent checklists"), runs.length ? h("div", { class: "list" }, runs.slice(0, 30).map((r) => row({
-      title: r.templateName, detail: [r.jobsiteName, r.userName, when(r.completedAt), r.approval !== "not_required" ? t(READY_LABEL[r.approval === "pending" ? "pending_approval" : r.approval] ?? r.approval) : null].filter(Boolean).join(" · "),
+      title: t(r.templateName), detail: [r.jobsiteName, r.userName, when(r.completedAt), r.approval !== "not_required" ? t(READY_LABEL[r.approval === "pending" ? "pending_approval" : r.approval] ?? r.approval) : null].filter(Boolean).join(" · "),
       icon: r.result === "fail" ? { class: "sev-high", text: t("Failed") } : { class: "status", text: t("Passed") }, href: "#/checklists/runs/" + r.id,
     }))) : empty(t("None yet.")))));
 }
@@ -318,7 +318,7 @@ function visibleIds(items, answers) {
 async function doChecklist(templateId, params) {
   const [{ template }, sites] = await Promise.all([api.get("/checklists/templates/" + templateId), jobsiteOptions()]);
   const siteId = params.get("site") || state.home?.jobsite?.id || sites[0]?.id;
-  if (!sites.length) return paint(screen({ title: template.name, back: "/checklists" }, empty(t("There is no jobsite yet."))));
+  if (!sites.length) return paint(screen({ title: t(template.name), back: "/checklists" }, empty(t("There is no jobsite yet."))));
   const startedAt = new Date().toISOString();
   const runId = crypto.randomUUID();
   const answers = {};
@@ -362,12 +362,12 @@ async function doChecklist(templateId, params) {
     const noPhoto = template.items.find((i) => i.photoRequired && visible.has(i.id) && answers[i.id]?.answer !== "na" && !pickers.get(i.id)?.count());
     if (noPhoto) throw new Error(t("Add a photo for: {q}", { q: t(noPhoto.text) }));
     const body = { id: runId, templateId: template.id, jobsiteId: d.jobsiteId, answers, signatureName: d.signatureName, startedAt, completedAt: new Date().toISOString() };
-    const r = await send("checklist", "POST", "/checklists/runs", body, t("Checklist") + ": " + template.name);
+    const r = await send("checklist", "POST", "/checklists/runs", body, t("Checklist") + ": " + t(template.name));
     await releaseUploads("checklist_run", runId);
     if (r.sent) { toast(r.data.run.result === "fail" ? t("Saved. Failed items were sent to your supervisors as corrective actions.") : t("Checklist saved.")); go("/checklists/runs/" + runId); }
     else { toast(t("No signal. Checklist saved on this phone and will send automatically.")); go("/checklists"); }
   });
-  paint(screen({ title: template.name, back: "/checklists", lead: t("Answer what you can see. Fail anything that is not right; JORDAN opens a corrective action for it.") }, form));
+  paint(screen({ title: t(template.name), back: "/checklists", lead: t("Answer what you can see. Fail anything that is not right; JORDAN opens a corrective action for it.") }, form));
 }
 
 async function runScreen(runId) {
@@ -394,7 +394,7 @@ async function runScreen(runId) {
       h("button", { class: "btn ghost", type: "button", style: "color:var(--plate-ink)", onClick: act(status, async () => { await api.post("/checklists/runs/" + runId + "/approval", { decision: "rejected", note: note.value }); render(); }) }, t("Reject"))))));
   }
   parts.push(h("button", { class: "btn plain block", type: "button", style: "margin-top:16px", onClick: () => print() }, t("Print or save as PDF")));
-  paint(screen({ title: run.templateName, back: "/checklists" }, parts));
+  paint(screen({ title: t(run.templateName), back: "/checklists" }, parts));
 }
 
 async function editChecklist(familyId) {
@@ -443,7 +443,7 @@ async function readinessScreen(siteId) {
   paint(screen({ title: t("Jobsite readiness"), back: "/sites/" + siteId, lead: t(r.reminder) },
     r.shift ? hint(t("Shift {time}", { time: timeRange(r.shift.startsAt, r.shift.endsAt) })) : hint(t("No shift right now. Showing the last 16 hours.")),
     h("div", { class: "list" }, r.checks.map((c) => row({
-      title: c.name, detail: [t(READY_LABEL[c.status]), c.by, c.completedAt ? when(c.completedAt) : null].filter(Boolean).join(" · "),
+      title: t(c.name), detail: [t(READY_LABEL[c.status]), c.by, c.completedAt ? when(c.completedAt) : null].filter(Boolean).join(" · "),
       icon: c.status === "done" ? { class: "status", text: t("Done") } : { class: c.status === "failed" ? "sev-high" : "sev-warning", text: t(READY_LABEL[c.status]) },
       href: c.runId ? "#/checklists/runs/" + c.runId : "#/checklists/do/" + c.templateId + "?site=" + siteId,
     }))),
