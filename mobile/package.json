@@ -8,7 +8,7 @@
     "build": "node scripts/build-www.mjs",
     "check:ship": "node scripts/check-ship.mjs",
     "sync": "npm run build && npx cap sync",
-    "assets": "npx @capacitor/assets generate --iconBackgroundColor '#ffffff' --splashBackgroundColor '#1d2126' --splashBackgroundColorDark '#1d2126'",
+    "assets": "npx @capacitor/assets generate --iconBackgroundColor '#06080c' --splashBackgroundColor '#06080c' --splashBackgroundColorDark '#06080c'",
     "open:ios": "npx cap open ios",
     "open:android": "npx cap open android"
   },

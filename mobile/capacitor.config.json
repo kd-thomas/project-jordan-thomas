@@ -2,19 +2,19 @@
   "appId": "com.projectjordanthomas.jordan",
   "appName": "JORDAN",
   "webDir": "www",
-  "backgroundColor": "#1d2126",
+  "backgroundColor": "#06080c",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#1d2126"
+    "backgroundColor": "#06080c"
   },
   "android": {
-    "backgroundColor": "#1d2126"
+    "backgroundColor": "#06080c"
   },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 1500,
       "launchAutoHide": false,
-      "backgroundColor": "#1d2126",
+      "backgroundColor": "#06080c",
       "showSpinner": false
     },
     "PushNotifications": {

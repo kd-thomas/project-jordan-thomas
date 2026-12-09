@@ -97,20 +97,28 @@ function statusStrip() {
   const pending = [...outbox(), ...queuedUploads()];
   const failed = pending.filter((i) => i.failed);
   const push = window.JORDAN_PUSH_READY;
-  return h("div", { class: "netbar", "aria-live": "polite" },
-    h("span", { class: "pill" + (net.online ? "" : " is-off") }, net.online ? t("Connected") : t("Offline")),
+  // One quiet line: connection, anything waiting to send, and how alerts arrive.
+  // Home shows the alert mode in its shift card, so the line only appears
+  // there when something is off.
+  const quiet = net.online && !pending.length;
+  return h("div", { class: "netbar-wrap" + (quiet ? " is-quiet" : "") }, h("div", { class: "netbar" + (net.online ? "" : " is-off"), "aria-live": "polite" },
+    h("span", { class: "pill" }, h("span", { class: "net-dot", "aria-hidden": "true" }), net.online ? t("Connected") : t("Offline")),
     pending.length ? h("a", { class: "pill is-pending", href: "#/me/outbox" }, t("{n} waiting to send", { n: pending.length - failed.length }) + (failed.length ? " · " + t("{n} not accepted", { n: failed.length }) : "")) : null,
-    h("a", { class: "pill" + (push ? "" : " is-off"), href: "#/limits" }, push ? t("Push alerts on") : t("Alerts only while open")),
-  );
+    h("a", { class: "pill", href: "#/limits" }, push ? t("Push alerts on") : t("Alerts only while open")),
+  ));
 }
 
-function screen({ title, back, lead, tabs: showTabs = true, wide = false }, ...children) {
-  const view = h("main", { class: "view" + (showTabs && session.token && state.me?.companyId ? "" : " no-tabs") + (wide ? " wide" : "") },
+function screen({ title, back, lead, eyebrow, home = false, tabs: showTabs = true, wide = false }, ...children) {
+  const onSite = state.home?.checkin && state.home?.jobsite && state.home.checkin.jobsiteId === state.home.jobsite.id;
+  const company = state.me?.memberships?.length ? state.me.memberships.find((m) => m.companyId === state.me.companyId)?.companyName ?? "" : "";
+  const view = h("main", { class: "view" + (home ? " home" : "") + (showTabs && session.token && state.me?.companyId ? "" : " no-tabs") + (wide ? " wide" : "") },
     h("div", { class: "topbar" },
       back ? h("a", { class: "back", href: "#" + back }, t("Back"))
-        : h("div", { class: "brand" }, h("img", { src: "/apps/worksite-link/icons/jordan-mark-128.png", alt: "", width: 36, height: 36 }), "JORDAN"),
-      state.me?.memberships?.length ? h("span", { class: "muted" }, state.me.memberships.find((m) => m.companyId === state.me.companyId)?.companyName ?? "") : null),
+        : wordmark(),
+      home && state.home ? h("span", { class: "live mono" + (onSite ? " is-on" : "") }, h("span", { class: "live-dot", "aria-hidden": "true" }), onSite ? t("On site") : t("Off site"))
+        : company ? h("span", { class: "muted" }, company) : null),
     session.token ? statusStrip() : null,
+    eyebrow ? h("p", { class: "eyebrow mono" }, eyebrow) : null,
     h("h1", { tabindex: "-1" }, title),
     lead ? h("p", { class: "lead" }, lead) : null,
     children);
@@ -119,7 +127,7 @@ function screen({ title, back, lead, tabs: showTabs = true, wide = false }, ...c
 }
 
 onChange(() => {
-  const strip = document.querySelector(".netbar");
+  const strip = document.querySelector(".netbar-wrap");
   if (strip) strip.replaceWith(statusStrip());
   if (!session.token && location.hash !== "#/welcome" && !location.hash.startsWith("#/signin") && !location.hash.startsWith("#/status")) {
     state.me = null;
@@ -127,17 +135,22 @@ onChange(() => {
   }
 });
 
+// The approved reversed JORDAN wordmark (white, with the roadway J).
+function wordmark(cls = "brand") {
+  return h("span", { class: cls }, h("img", { src: "/apps/jordan/brand/wordmark.png", srcset: "/apps/jordan/brand/wordmark@3x.png 3x", alt: "JORDAN", height: 24 }));
+}
+
 // ---- Launch ----------------------------------------------------------------
 
 function launch() {
   let seen = false;
   try { seen = sessionStorage.getItem("jordan.launch") === "1"; sessionStorage.setItem("jordan.launch", "1"); } catch {}
   if (seen || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const letters = [..."JORDAN"].map((letter, i) => h("span", { style: "--i:" + i }, letter));
   const el = h("div", { class: "launch", role: "presentation" },
     h("div", { class: "launch-road", "aria-hidden": "true" }, h("div", { class: "launch-road-surface" }, h("span", { class: "launch-lane" }))),
-    h("div", { class: "launch-sign" }, h("div", { class: "launch-board", role: "img", "aria-label": "JORDAN" }, letters),
-      h("div", { class: "launch-posts", "aria-hidden": "true" }, h("span"), h("span"))),
+    h("div", { class: "launch-brand" },
+      h("span", { class: "brand-glow", "aria-hidden": "true" }),
+      h("img", { class: "launch-wordmark", src: "/apps/jordan/brand/wordmark@3x.png", alt: "JORDAN", width: 260, height: 73 })),
     h("p", { class: "launch-tag" }, "Jobsite Oncoming Risk Detection & Alert Network"),
     h("button", { class: "launch-skip", type: "button" }, t("Skip")));
   const finish = () => el.remove();
@@ -150,8 +163,7 @@ function launch() {
 
 on(/^\/welcome$/, () => {
   paint(h("main", { class: "welcome" },
-    h("div", { class: "brand" }, h("img", { src: "/apps/worksite-link/icons/jordan-mark-128.png", alt: "", width: 36, height: 36 }), "JORDAN"),
-    h("div", { class: "welcome-mark", "aria-hidden": "true" }),
+    h("div", { class: "welcome-brand" }, h("span", { class: "brand-glow", "aria-hidden": "true" }), wordmark("welcome-wordmark")),
     h("h1", { tabindex: "-1" }, t("Every road worker deserves to make it home.")),
     h("p", { class: "lead" }, t("Shift details, hazard reports, crew alerts and accountability for road crews. JORDAN supports your traffic control, barriers and emergency procedures. It does not replace them.")),
     h("a", { class: "btn block big", href: "#/signin" }, t("Sign in")),
@@ -270,13 +282,23 @@ on(/^\/(?:company|join)$/, (params) => {
 // ---- Home ------------------------------------------------------------------
 
 on(/^\/home$/, async () => {
-  paint(screen({ title: t("Today") }, skeleton(3)));
+  paint(screen({ title: greeting(), eyebrow: todayLine(), home: true }, skeleton(3)));
   const { data: home, savedAt, stale } = await load("home", "/home");
   state.home = home;
   if (!stale) prefetchEmergencyInfo(home.jobsite?.id);
   state.unread = home.unreadNotifications || 0;
   const supervisor = isSupervisor();
   const site = home.jobsite;
+  let roster = null;
+  let activity = [];
+  if (site) {
+    const [r, a] = await Promise.all([
+      load("roster-" + site.id, "/jobsites/" + site.id + "/roster").then((x) => x.data).catch(() => null),
+      load("hazards-open", "/hazards?status=open").then((x) => x.data.hazards).catch(() => []),
+    ]);
+    roster = r;
+    activity = (a || []).filter((hz) => hz.jobsiteId === site.id).slice(0, 3);
+  }
   const parts = [];
 
   if (stale) parts.push(message("error", t("Offline. Showing what JORDAN had at {time}.", { time: when(savedAt) })));
@@ -286,117 +308,252 @@ on(/^\/home$/, async () => {
   for (const emergency of home.emergencies) {
     parts.push(h("a", { class: "stop-sign", href: "#/emergency/" + emergency.id, style: "display:block;text-decoration:none" },
       h("p", { class: "sign-title" }, (emergency.drill ? t("Drill") + ": " : "") + t(emergency.typeLabel)),
-      h("p", {}, emergency.jobsiteName + " · " + t("Open roll call"))));
+      h("p", { style: "margin:0" }, emergency.jobsiteName + " · " + t("Open roll call"))));
+  }
+  parts.push(...workdayWarnings(home));
+  parts.push(shiftHero(home, roster));
+
+  // One main action per role, emergency controls right under it.
+  parts.push(h("div", { class: "stack home-actions" },
+    supervisor
+      ? h("a", { class: "btn block big", href: "#/alerts/new" + (site ? "?site=" + site.id : "") }, icon("alert"), t("Send alert"))
+      : h("a", { class: "btn hazard block big", href: "#/report" + (site ? "?site=" + site.id : "") }, icon("hazard"), t("Report a hazard")),
+    emergencyActions(site, supervisor ? t("Hold to declare emergency") : t("Hold for emergency"))));
+
+  parts.push(quickTiles(home, supervisor));
+
+  if (home.endOfShift) {
+    const e = home.endOfShift;
+    parts.push(h("div", { class: "card" }, h("p", { class: "eyebrow" }, t("Today")),
+      h("p", { style: "margin:0" }, t("{h} hours on site · {r} reports · {b} briefings signed · {c} checklists", { h: e.hours, r: e.reports, b: e.briefingsSigned, c: e.checklists }))));
   }
 
-  // Never a green "safe" state: say what JORDAN knows and what it does not.
-  parts.push(h("div", { class: "plate" },
-    h("p", { class: "sign-title" }, home.unacknowledgedAlerts ? t(home.unacknowledgedAlerts === 1 ? "1 alert needs your answer" : "{n} alerts need your answer", { n: home.unacknowledgedAlerts }) : t("No unanswered alerts")),
-    h("p", { class: "muted", style: "margin:0" }, t("No alert does not mean no danger. Follow your traffic control plan, barriers and site procedures.")),
-    home.unacknowledgedAlerts ? h("a", { class: "btn small", href: "#/alerts", style: "margin-top:12px" }, t("Open alerts")) : null));
-
-  parts.push(...workdayBlocks(home));
-  if (supervisor) parts.push(await foremanPanel(home));
-  else parts.push(workerPanel(home));
-
-  parts.push(h("h2", {}, t("Today's jobsite")));
   if (site) {
-    parts.push(h("div", { class: "guide" },
-      h("p", { class: "sign-title" }, site.name),
-      site.address ? h("p", { style: "margin:0" }, site.address) : null,
-      site.operatingHours ? h("p", { style: "margin:4px 0 0" }, t("Hours") + ": " + site.operatingHours) : null,
-      home.crew ? h("p", { style: "margin:4px 0 0" }, t("Crew") + ": " + home.crew.crewName + (home.crew.foremanName ? " · " + t("Foreman") + ": " + home.crew.foremanName : "")) : null,
-      site.assemblyPoint ? h("p", { style: "margin:4px 0 0" }, t("Assembly point") + ": " + site.assemblyPoint) : null,
-      h("div", { class: "row-actions", style: "margin-top:12px" },
-        h("a", { class: "btn plain small", href: "#/sites/" + site.id }, t("Site details")),
-        h("a", { class: "btn plain small", href: "#/emergency-info" }, t("Emergency info")),
-        home.crew?.foremanPhone ? h("a", { class: "btn plain small", href: "tel:" + home.crew.foremanPhone }, t("Call foreman")) : null)));
-    parts.push(checkinControl(home));
-  } else {
-    parts.push(empty(supervisor ? t("No jobsite yet. Create one under Sites.") : t("You are not on a crew yet. Your foreman assigns you, or check in at a jobsite below.")));
-    parts.push(h("a", { class: "btn plain block", href: "#/sites" }, t("Find a jobsite")));
+    parts.push(h("div", { class: "section-head" }, h("h2", {}, t("Site activity")), home.openHazards ? h("a", { href: "#/hazards?view=open" }, t("See all {n}", { n: home.openHazards })) : null));
+    parts.push(activity.length
+      ? h("div", { class: "feed" }, activity.map((hz) => h("a", { class: "feed-item", href: "#/hazards/" + hz.id },
+        h("span", { class: "sev-mark sev-" + hz.severity, "aria-hidden": "true" }),
+        h("span", { class: "feed-text" }, h("strong", {}, t(hz.category) + (hz.nearMiss ? " · " + t("Near miss") : "")),
+          h("small", {}, [t(SEVERITY_LABEL[hz.severity]), hz.note].filter(Boolean).join(" · "))),
+        h("time", { class: "mono" }, new Date(hz.reportedAt).toDateString() === new Date().toDateString() ? clockTime(hz.reportedAt) : ago(hz.reportedAt)))))
+      : empty(t("No open hazards reported here.")));
   }
-  if (home.openHazards) parts.push(row({ title: t("{n} open hazards", { n: home.openHazards }), detail: site ? site.name : t("All jobsites"), href: "#/hazards?view=open" }));
-  if (home.unreadNotifications) parts.splice(1, 0, row({ title: t(home.unreadNotifications === 1 ? "1 new update" : "{n} new updates", { n: home.unreadNotifications }), detail: t("Assignments, report updates and reminders"), href: "#/alerts?view=inbox" }));
-  if (home.assignedActions) parts.push(row({ title: t("{n} corrective actions assigned to you", { n: home.assignedActions }), href: "#/hazards?view=assigned" }));
 
-  paint(screen({ title: t("Today") }, parts));
+  paint(screen({ title: greeting(), eyebrow: todayLine(), home: true }, parts));
+  startShiftClock();
 });
 
-// Phase 2 items on Home: stop-work, weather, today's shift, things to sign
-// or confirm, readiness and the end-of-shift summary.
-function workdayBlocks(home) {
+function greeting() {
+  const hour = new Date().getHours();
+  const first = (state.me?.user?.name || "").split(" ")[0];
+  const hello = hour < 12 ? t("Good morning") : hour < 17 ? t("Good afternoon") : t("Good evening");
+  return first ? hello + ", " + first : hello;
+}
+
+function todayLine() {
+  const d = new Date();
+  const day = d.toLocaleDateString(getLanguage() === "es" ? "es-US" : "en-US", { weekday: "short", month: "short", day: "numeric" });
+  return day + " · " + clockTime(d.toISOString());
+}
+
+function clockTime(iso) {
+  return new Date(iso).toLocaleTimeString(getLanguage() === "es" ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" });
+}
+
+// Small inline icons for buttons and tiles.
+const ICONS = {
+  hazard: '<path d="M12 2.5 21.5 12 12 21.5 2.5 12Z"/><path d="M12 8v5"/><circle cx="12" cy="16.3" r=".6" fill="currentColor"/>',
+  alert: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  sign: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 11l2 2 4-4M9 17h6"/>',
+  calendar: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  pin: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  crew: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3m1-15a3 3 0 0 1 0 6m2 2a4 4 0 0 1 3 4v3"/>',
+  doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  megaphone: '<path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M17 9a4 4 0 0 1 0 6"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  summary: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4Z"/>',
+  shield: '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z"/><path d="M9 12l2 2 4-4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>',
+};
+function icon(name, cls = "ico") {
+  const span = h("span", { class: cls, "aria-hidden": "true" });
+  span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + "</svg>";
+  return span;
+}
+
+// Stop-work in effect and weather warnings stay above everything else.
+function workdayWarnings(home) {
   const out = [];
   const site = home.jobsite;
   if (home.stopWork) {
-    out.push(h("a", { class: "stop-sign", href: "#/stop-work/" + home.stopWork.id, style: "display:block;text-decoration:none;margin-top:14px" },
+    out.push(h("a", { class: "stop-sign", href: "#/stop-work/" + home.stopWork.id, style: "display:block;text-decoration:none" },
       h("p", { class: "sign-title" }, t("Stop work in effect")), h("p", { style: "margin:0" }, home.stopWork.reason)));
   }
   for (const a of home.weather?.alerts ?? []) {
-    out.push(h("a", { class: "warning-sign", href: "#/sites/" + site.id + "/weather", style: "display:block;text-decoration:none;margin-top:14px" }, h("p", { class: "sign-title" }, a.event), h("p", { style: "margin:0" }, a.headline)));
+    out.push(h("a", { class: "warning-sign", href: "#/sites/" + site.id + "/weather", style: "display:block;text-decoration:none" }, h("p", { class: "sign-title" }, a.event), h("p", { style: "margin:0" }, a.headline)));
   }
   for (const i of home.weather?.indicators ?? []) {
-    out.push(h("a", { class: "warning-sign", href: "#/sites/" + site.id + "/weather", style: "display:block;text-decoration:none;margin-top:14px" }, h("p", { style: "margin:0;font-weight:800" }, i.message)));
-  }
-  const todo = home.toAcknowledge ?? {};
-  const items = [
-    todo.shifts ? row({ title: t(todo.shifts === 1 ? "1 shift change to confirm" : "{n} shift changes to confirm", { n: todo.shifts }), href: "#/schedule", icon: { class: "sev-warning", text: t("Confirm") } }) : null,
-    home.briefingToSign ? row({ title: t("Sign briefing: {title}", { title: home.briefingToSign.title }), href: "#/briefings/" + home.briefingToSign.id, icon: { class: "sev-warning", text: t("Sign") } }) : null,
-    todo.announcements ? row({ title: t("{n} announcements to read", { n: todo.announcements }), href: "#/announcements", icon: { class: "sev-info", text: t("Read") } }) : null,
-    todo.documents ? row({ title: t("{n} safety documents to read", { n: todo.documents }), href: "#/documents", icon: { class: "sev-info", text: t("Read") } }) : null,
-    todo.training ? row({ title: t("{n} training items to finish", { n: todo.training }), href: "#/training", icon: { class: "sev-info", text: t("Train") } }) : null,
-  ].filter(Boolean);
-  if (items.length) out.push(h("h2", {}, t("To do")), h("div", { class: "list" }, items));
-  const shift = home.myShift ?? (isSupervisor() ? home.siteShift : null);
-  if (shift) out.push(row({ title: t("Shift") + ": " + when(shift.startsAt) + " – " + when(shift.endsAt), detail: [shift.jobsiteName, shift.crewName].filter(Boolean).join(" · "), href: "#/schedule/" + shift.id }));
-  if (home.readiness && site) {
-    const r = home.readiness;
-    out.push(row({
-      title: r.approval ? t("Readiness signed off by {name}", { name: r.approval.approvedBy }) : r.checksComplete ? t("Checks done. Readiness not signed off.") : t("{n} required checks not done", { n: r.missing }),
-      detail: t("Records that checks were done. It does not mean the work zone is safe."), href: "#/sites/" + site.id + "/readiness",
-      icon: r.approval ? { class: "status", text: t("Signed") } : { class: "sev-warning", text: t("Open") },
-    }));
-  }
-  if (home.endOfShift) {
-    const e = home.endOfShift;
-    out.push(h("div", { class: "guide", style: "margin-top:14px" }, h("p", { class: "sign-title" }, t("Today")),
-      h("p", { style: "margin:0" }, t("{h} hours on site · {r} reports · {b} briefings signed · {c} checklists", { h: e.hours, r: e.reports, b: e.briefingsSigned, c: e.checklists }))));
+    out.push(h("a", { class: "warning-sign", href: "#/sites/" + site.id + "/weather", style: "display:block;text-decoration:none" }, h("p", { style: "margin:0;font-weight:600" }, i.message)));
   }
   return out;
 }
 
-function workerPanel(home) {
-  return h("div", { class: "stack", style: "margin-top:16px" },
-    h("a", { class: "btn hazard block big", href: "#/report" + (home.jobsite ? "?site=" + home.jobsite.id : "") }, t("Report a hazard")),
-    h("div", { class: "row-actions" },
-      h("a", { class: "btn plain", href: "#/checklists" }, t("Checklists")),
-      h("a", { class: "btn plain", href: "#/schedule" }, t("My schedule")),
-      h("a", { class: "btn stop", href: "#/stop-work/new" + (home.jobsite ? "?site=" + home.jobsite.id : "") }, t("Stop work"))),
-    home.jobsite ? holdButton(t("Hold for emergency"), "stop", () => go("/emergency/new?site=" + home.jobsite.id)) : null);
+// The live shift card: a ring for the shift, the crew at a glance, the
+// alert status (never a green "safe"), and site details that fold away.
+function shiftHero(home, roster) {
+  const site = home.jobsite;
+  const supervisor = isSupervisor();
+  const alerts = home.unacknowledgedAlerts;
+  const alertNote = h("div", { class: "hero-note" + (alerts ? " is-alert" : "") },
+    icon(alerts ? "alert" : "info"),
+    h("div", {},
+      h("p", { style: "margin:0" }, h("strong", {}, alerts ? t(alerts === 1 ? "1 alert needs your answer" : "{n} alerts need your answer", { n: alerts }) : t("No unanswered alerts") + ". "),
+        alerts ? null : t("No alert does not mean no danger. Follow your traffic control plan, barriers and site procedures.")),
+      alerts ? h("a", { class: "btn small", href: "#/alerts", style: "margin-top:10px" }, t("Open alerts")) : null,
+      h("a", { class: "hero-mode", href: "#/limits" }, window.JORDAN_PUSH_READY ? t("Push alerts on") : t("Alerts only while open"))));
+  if (!site) {
+    return h("section", { class: "hero" },
+      h("p", { class: "sign-title" }, supervisor ? t("No jobsite yet") : t("No jobsite today")),
+      h("p", { class: "muted", style: "margin:0" }, supervisor ? t("No jobsite yet. Create one under Sites.") : t("You are not on a crew yet. Your foreman assigns you, or check in at a jobsite below.")),
+      alertNote,
+      h("div", { class: "card-actions" }, h("a", { class: "btn plain small", href: "#/sites" }, t("Find a jobsite")), h("a", { class: "btn plain small", href: "#/check-in" }, t("Check in with a jobsite code"))));
+  }
+  const shift = home.myShift ?? (supervisor ? home.siteShift : null);
+  const here = home.checkin?.jobsiteId === site.id;
+  const people = (roster?.people ?? []).filter((p) => p.expected || p.status === "on_site");
+  const crewLine = roster ? h(supervisor ? "a" : "div", { class: "crew", href: supervisor ? "#/sites/" + site.id + "/roster" : null },
+    h("span", { class: "faces" }, people.slice(0, 6).map((p) => h("i", { class: p.status === "on_site" ? "is-in" : p.status === "not_checked_in" ? "is-missing" : "", title: p.name }, initials(p.name))),
+      people.length > 6 ? h("i", {}, "+" + (people.length - 6)) : null),
+    h("span", {}, t("{a} of {b} checked in", { a: people.filter((p) => p.status === "on_site").length, b: people.length }))) : null;
+
+  const fact = (label, value) => value ? [h("dt", {}, label), h("dd", {}, value)] : null;
+  const details = [
+    site.address ? h("p", { class: "muted", style: "margin:0 0 6px" }, site.address) : null,
+    h("dl", { class: "facts" },
+      fact(t("Hours"), site.operatingHours),
+      fact(t("Crew"), home.crew?.crewName),
+      fact(t("Foreman"), home.crew?.foremanName),
+      fact(t("Assembly point"), site.assemblyPoint)),
+    h("div", { class: "card-actions" },
+      h("a", { class: "btn plain small", href: "#/sites/" + site.id }, t("Site details")),
+      h("a", { class: "btn plain small", href: "#/emergency-info" }, t("Emergency info")),
+      shift ? h("a", { class: "btn plain small", href: "#/schedule/" + shift.id }, t("Shift")) : null,
+      home.crew?.foremanPhone ? h("a", { class: "btn plain small", href: "tel:" + home.crew.foremanPhone }, t("Call foreman")) : null),
+    here ? checkinControl(home) : null,
+  ];
+  return h("section", { class: "hero" },
+    h("div", { class: "hero-main" },
+      shiftRing(shift, home.checkin),
+      h("div", { class: "hero-text" },
+        h("p", { class: "hero-site" }, site.name),
+        h("p", { class: "mono hero-meta" }, [shift ? clockTime(shift.startsAt) + " – " + clockTime(shift.endsAt) : site.operatingHours, home.crew?.crewName].filter(Boolean).join(" · ")),
+        crewLine)),
+    alertNote,
+    here ? null : checkinControl(home),
+    fold("home-site", here ? t("Site, shift and check-out") : t("Site and shift details"), details));
 }
 
-async function foremanPanel(home) {
+function initials(name = "") {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+}
+
+// Ring: share of the shift that has passed, with the time left in the middle.
+function shiftRing(shift, checkin) {
+  const wrap = h("div", { class: "ring", role: "img" });
+  wrap.dataset.start = shift?.startsAt || "";
+  wrap.dataset.end = shift?.endsAt || "";
+  wrap.dataset.since = checkin?.checkedInAt || "";
+  wrap.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ring-grad" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#3b82ff"/><stop offset="1" stop-color="#5ee7ff"/></linearGradient></defs>' +
+    '<circle class="ring-track" cx="50" cy="50" r="43"/><circle class="ring-value" cx="50" cy="50" r="43" pathLength="100"/></svg><div class="ring-center"><b class="mono"></b><span class="mono"></span></div>';
+  updateRing(wrap);
+  return wrap;
+}
+
+function updateRing(ring) {
+  const now = Date.now();
+  const start = Date.parse(ring.dataset.start), end = Date.parse(ring.dataset.end), since = Date.parse(ring.dataset.since);
+  const hm = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+  let value = 0, big = "–", small = t("No shift");
+  if (start && end) {
+    if (now < start) { big = hm(start - now); small = t("Starts in"); }
+    else if (now < end) { value = (now - start) / (end - start); big = hm(end - now); small = t("Left"); }
+    else { value = 1; big = clockTime(new Date(end).toISOString()); small = t("Ended"); }
+  } else if (since) { value = Math.min(1, (now - since) / (10 * 36e5)); big = hm(now - since); small = t("On site"); }
+  ring.querySelector(".ring-value").style.strokeDashoffset = String(100 - value * 100);
+  ring.querySelector("b").textContent = big;
+  ring.querySelector("span").textContent = small.toUpperCase();
+  ring.setAttribute("aria-label", small + " " + big);
+}
+
+let shiftClock;
+function startShiftClock() {
+  clearInterval(shiftClock);
+  shiftClock = setInterval(() => {
+    const ring = document.querySelector(".ring");
+    if (!ring) return clearInterval(shiftClock);
+    updateRing(ring);
+  }, 30000);
+}
+
+// A section that folds open and shut, remembering its state for the session.
+function fold(key, label, content) {
+  let open = false;
+  try { open = sessionStorage.getItem("jordan.fold." + key) === "1"; } catch {}
+  const id = "fold-" + key;
+  const toggle = h("button", { class: "fold-toggle", type: "button", "aria-expanded": String(open), "aria-controls": id }, h("span", {}, label), h("span", { class: "fold-chev", "aria-hidden": "true" }));
+  const wrap = h("div", { class: "fold" + (open ? " is-open" : "") }, toggle, h("div", { class: "fold-body", id }, h("div", { class: "fold-inner" }, content)));
+  toggle.addEventListener("click", () => {
+    open = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    wrap.classList.toggle("is-open", open);
+    try { sessionStorage.setItem("jordan.fold." + key, open ? "1" : "0"); } catch {}
+  });
+  return wrap;
+}
+
+// Swipeable shortcuts. Anything waiting on this person comes first, marked.
+function quickTiles(home, supervisor) {
   const site = home.jobsite;
-  let roster = null;
-  if (site) {
-    try { roster = (await load("roster-" + site.id, "/jobsites/" + site.id + "/roster")).data; } catch {}
-  }
-  return h("div", { class: "stack", style: "margin-top:16px" },
-    roster ? h("div", { class: "stats" },
-      h("a", { class: "stat", href: "#/sites/" + site.id + "/roster" }, h("strong", {}, roster.counts.onSite), h("span", {}, t("On site"))),
-      h("a", { class: "stat", href: "#/sites/" + site.id + "/roster" }, h("strong", {}, roster.counts.expected), h("span", {}, t("Expected"))),
-      h("a", { class: "stat" + (roster.counts.missing ? " is-alert" : ""), href: "#/sites/" + site.id + "/roster" }, h("strong", {}, roster.counts.missing), h("span", {}, t("Not checked in"))))
-      : null,
-    h("div", { class: "row-actions" },
-      h("a", { class: "btn", href: "#/alerts/new" + (site ? "?site=" + site.id : "") }, t("Send alert")),
-      h("a", { class: "btn hazard", href: "#/report" + (site ? "?site=" + site.id : "") }, t("Report hazard")),
-      site ? h("a", { class: "btn plain", href: "#/sites/" + site.id + "/summary" }, t("Daily summary")) : null,
-      h("a", { class: "btn plain", href: "#/checklists" }, t("Checklists")),
-      h("a", { class: "btn plain", href: "#/briefings/new" }, t("Give briefing")),
-      h("a", { class: "btn plain", href: "#/schedule" }, t("Schedule")),
-      h("a", { class: "btn plain", href: "#/ops" }, t("All jobsites")),
-      h("a", { class: "btn stop", href: "#/stop-work/new" + (site ? "?site=" + site.id : "") }, t("Stop work"))),
-    site ? holdButton(t("Hold to declare emergency"), "stop", () => go("/emergency/new?site=" + site.id)) : null);
+  const todo = home.toAcknowledge ?? {};
+  const q = site ? "?site=" + site.id : "";
+  const r = home.readiness;
+  const tiles = [
+    home.briefingToSign ? { href: "#/briefings/" + home.briefingToSign.id, icon: "sign", label: t("Sign briefing"), badge: t("Sign") } : null,
+    home.unreadNotifications ? { href: "#/alerts?view=inbox", icon: "alert", label: t("Updates"), badge: home.unreadNotifications } : null,
+    todo.shifts ? { href: "#/schedule", icon: "calendar", label: t("Confirm shifts"), badge: todo.shifts } : null,
+    home.assignedActions ? { href: "#/hazards?view=assigned", icon: "wrench", label: t("My fixes"), badge: home.assignedActions } : null,
+    todo.announcements ? { href: "#/announcements", icon: "megaphone", label: t("Announcements"), badge: todo.announcements } : null,
+    todo.documents ? { href: "#/documents", icon: "doc", label: t("Documents"), badge: todo.documents } : null,
+    todo.training ? { href: "#/training", icon: "shield", label: t("Training"), badge: todo.training } : null,
+    supervisor && r && site && !r.approval ? { href: "#/sites/" + site.id + "/readiness", icon: "shield", label: t("Readiness"), badge: r.checksComplete ? t("Sign") : r.missing } : null,
+  ].filter(Boolean).map((x) => ({ ...x, due: true }));
+  const everyday = supervisor ? [
+    { href: "#/report" + q, icon: "hazard", label: t("Report hazard"), tone: "hazard" },
+    { href: "#/briefings/new", icon: "sign", label: t("Give briefing") },
+    site ? { href: "#/sites/" + site.id + "/roster", icon: "crew", label: t("Roster") } : null,
+    site ? { href: "#/sites/" + site.id + "/summary", icon: "summary", label: t("Daily summary") } : null,
+    { href: "#/checklists", icon: "check", label: t("Checklists") },
+    { href: "#/schedule", icon: "calendar", label: t("Schedule") },
+    { href: "#/ops", icon: "grid", label: t("All jobsites") },
+  ] : [
+    { href: "#/checklists", icon: "check", label: t("Checklists") },
+    { href: "#/schedule", icon: "calendar", label: t("My schedule") },
+    site ? { href: "#/sites/" + site.id, icon: "pin", label: t("Site") } : null,
+    { href: "#/hazards?view=mine", icon: "hazard", label: t("My reports") },
+  ];
+  const all = [...tiles, ...everyday.filter(Boolean)];
+  return h("nav", { class: "tiles", "aria-label": t("Shortcuts") }, all.map((x, i) =>
+    h("a", { class: "tile" + (x.due ? " is-due" : "") + (x.tone ? " is-" + x.tone : ""), href: x.href, style: "--i:" + i },
+      icon(x.icon), x.badge ? h("span", { class: "tile-badge" }, x.badge) : null, h("b", {}, x.label))));
+}
+
+// Emergency controls sit together in red, set apart from everyday actions.
+function emergencyActions(site, holdLabel) {
+  return h("div", { class: "emergency-actions" },
+    h("a", { class: "btn stop-outline", href: "#/stop-work/new" + (site ? "?site=" + site.id : "") }, t("Stop work")),
+    site ? holdButton(holdLabel, "stop", () => go("/emergency/new?site=" + site.id)) : null);
 }
 
 function checkinControl(home) {

@@ -3,7 +3,7 @@
 // last brief they loaded and say when it is out of date.
 // Map tiles someone has already looked at are kept so jobsite maps still
 // draw with no signal (up to TILE_LIMIT tiles, oldest dropped first).
-const CACHE = "jordan-shell-v5"; // Bump on every release so phones drop the old app files.
+const CACHE = "jordan-shell-v6"; // Bump on every release so phones drop the old app files.
 const TILES = "jordan-tiles-v1";
 const TILE_LIMIT = 1500;
 const SHELL = [
@@ -24,6 +24,9 @@ const SHELL = [
   "/apps/jordan/es.js",
   "/apps/jordan/native.js",
   "/apps/jordan/app.css",
+  "/apps/jordan/brand/wordmark.png",
+  "/apps/jordan/brand/wordmark@3x.png",
+  "/apps/jordan/brand/wordmark-light@3x.png",
   "/apps/worksite-link/config.js",
   "/apps/worksite-link/preview.js",
   "/apps/worksite-link/preview.css",

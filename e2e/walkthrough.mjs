@@ -68,12 +68,15 @@ await page.fill('input[name="password"]', "correct horse battery");
 await page.click('button[type="submit"]');
 await page.waitForFunction(() => location.hash === "#/home", null, { timeout: 10000 });
 await wait(800);
-await expect((await heading()) === "Today", "Home did not open after sign-in");
+await expect((await page.locator("main.view.home").count()) === 1, "Home did not open after sign-in");
 await check("Home");
 
 step("worker checks in");
 await page.getByRole("button", { name: /Check in at/ }).click();
 await wait(1200);
+// Check-out lives in the shift card's fold-away section.
+const fold = page.locator(".fold-toggle").first();
+if (await fold.getAttribute("aria-expanded") !== "true") { await fold.click(); await wait(500); }
 await expect(page.getByRole("button", { name: "Check out" }).isVisible(), "Check-in did not register");
 
 step("worker reports a hazard with a photo");
